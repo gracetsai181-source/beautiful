@@ -169,7 +169,7 @@ function loadSource(src){
   W=Math.round(src.width*s);H=Math.round(src.height*s);
   cv.width=W;cv.height=H;ctx.drawImage(src,0,0,W,H);
   base=ctx.getImageData(0,0,W,H);if(typeof resetZ==='function')resetZ();
-  geo=new ImageData(new Uint8ClampedArray(base.data),W,H);geoVer++;hm=new Uint8Array(W*H);tm=new Uint8Array(W*H);hmVer++;for(const k in MU){MU[k]=new Uint8Array(W*H);bump(MU[k])}lastFace=null;faceTaps=[];singles=[];rm=new Uint8Array(W*H);sj=new Uint8Array(W*H);kp=new Uint8Array(W*H);cat=new Uint8Array(W*H);sjFull=false;sjVer++;cloneSrc=null;cloneOff=null;
+  geo=new ImageData(new Uint8ClampedArray(base.data),W,H);geoVer++;hm=new Uint8Array(W*H);tm=new Uint8Array(W*H);hmVer++;skinPick=null;for(const k in MU){MU[k]=new Uint8Array(W*H);bump(MU[k])}lastFace=null;faceTaps=[];singles=[];rm=new Uint8Array(W*H);sj=new Uint8Array(W*H);kp=new Uint8Array(W*H);cat=new Uint8Array(W*H);sjFull=false;sjVer++;cloneSrc=null;cloneOff=null;
   P={...P0,size:P.size,strength:P.strength,tol:P.tol};hist=[];hi=-1;push();draw();renderPane();
 }
 function samplePortrait(){
@@ -233,6 +233,18 @@ function blurredBig(){
   bigCache={ver:geoVer,data:a};return a;
 }
 const cl=v=>v<0?0:v>1?1:v;
+let skinPick=null,skinC={k:''},skinArr=null;
+function getSkin(bl){if(!bl)return null;const k=geoVer+'_'+(skinPick?skinPick.join(','):'auto');if(skinC.k===k)return skinC.a;
+  let cb0,cr0;if(skinPick){[cb0,cr0]=skinPick}else{const hist=new Float32Array(64*64);
+    for(let y=0;y<H;y+=3)for(let x=0;x<W;x+=3){const i=(y*W+x)*4,R=bl[i],G=bl[i+1],B=bl[i+2],Y=.299*R+.587*G+.114*B;if(Y<55||Y>245)continue;
+      const cb=128-.1687*R-.3313*G+.5*B,cr=128+.5*R-.4187*G-.0813*B;if(cr<128||cr>188||cb<70||cb>140||cr-cb<8)continue;
+      const dx=x/W-.5,dy=y/H-.45,sat=Math.hypot(cb-128,cr-128),w=Math.exp(-(dx*dx+dy*dy)/(2*.22*.22))*Math.pow(sat/25,3)*cl((cr-cb-12)/20)*(.5+Y/255);hist[((cb/4)|0)*64+((cr/4)|0)]+=w}
+    let best=-1,bi=0;for(let j=0;j<hist.length;j++){const v=hist[j]+.5*((hist[j-1]||0)+(hist[j+1]||0)+(hist[j-64]||0)+(hist[j+64]||0));if(v>best){best=v;bi=j}}
+    if(best<=0){skinC={k,a:null};return null}cb0=((bi/64)|0)*4+2;cr0=(bi%64)*4+2}
+  const a=new Float32Array(W*H),sb=2*7*7,sr=2*5.5*5.5;
+  for(let j=0,i=0;j<a.length;j++,i+=4){const R=bl[i],G=bl[i+1],B=bl[i+2],Y=.299*R+.587*G+.114*B,cb=128-.1687*R-.3313*G+.5*B,cr=128+.5*R-.4187*G-.0813*B;
+    a[j]=Math.exp(-((cb-cb0)**2/sb+(cr-cr0)**2/sr))*cl((Y-45)/30)}
+  skinC={k,a};return a}
 const BS={sm:.42,wr:.65,wh:.55,ro:.65,clr:.6};
 function process(src,p,w,h,bl,bg,mk,ov,bb,sk,tk,mu){
   const TW=(p.teethW||0)/100,TB=(p.teethB||0)/100,useT=tk&&(TW||TB),pr=PRESETS[p.preset][1],out=new Uint8ClampedArray(src.length),BF=sk&&p.bgFill&&p.bgFill!=='none'?BGF[p.bgFill]:null;
@@ -244,11 +256,11 @@ function process(src,p,w,h,bl,bg,mk,ov,bb,sk,tk,mu){
     if(bl&&(sm||wh||ro||clr||wr)){
       const R=bl[i],G=bl[i+1],B=bl[i+2];
       const Y=.299*R+.587*G+.114*B,cb=128-.1687*R-.3313*G+.5*B,cr=128+.5*R-.4187*G-.0813*B;
-      const m=cl((cr-133)/8)*cl((180-cr)/8)*cl((cb-78)/8)*cl((138-cb)/8)*cl((Y-45)/30);
+      const m=skinArr&&w===W&&h===H?skinArr[i>>2]:cl((cr-133)/8)*cl((180-cr)/8)*cl((cb-78)/8)*cl((138-cb)/8)*cl((Y-45)/30);
       if(wr&&m&&bg){const R2=bg[i],G2=bg[i+1],B2=bg[i+2],dl=(.299*R2+.587*G2+.114*B2)-(.299*r+.587*g+.114*b);
         if(dl>0){const a=cl(wr*1.4)*m*cl(dl/6)*Math.exp(-dl*dl/2600);r+=(R2-r)*a;g+=(G2-g)*a;b+=(B2-b)*a}}
-      if(sm&&m){const d=Math.abs(r-R)+Math.abs(g-G)+Math.abs(b-B),a=cl(sm*1.7)*m*Math.exp(-d*d/5000);r+=(R-r)*a;g+=(G-g)*a;b+=(B-b)*a}
-      if(wh&&m){const a=wh*m*.32;r+=(255-r)*a;g+=(255-g)*a;b+=(255-b)*a*1.05}
+      if(sm&&m){let d=Math.abs(r-R)+Math.abs(g-G)+Math.abs(b-B);const dl=Y-(.299*r+.587*g+.114*b);if(dl>0&&dl<45)d*=.3;const a=cl(sm*1.7)*m*Math.exp(-d*d/5000);r+=(R-r)*a;g+=(G-g)*a;b+=(B-b)*a}
+      if(wh&&m){const a=wh*m*.32,L0=.299*r+.587*g+.114*b;r+=(L0-r)*a*.35;g+=(L0-g)*a*.2;b+=(L0-b)*a*.1;r+=(255-r)*a;g+=(255-g)*a;b+=(255-b)*a*1.05}
       if(ro&&m){r+=ro*m*14;g-=ro*m*3;b+=ro*m*2}
       if(clr){const a=clr*(1-m*.8)*1.2;r+=(r-R)*a;g+=(g-G)*a;b+=(b-B)*a}
     }
@@ -282,7 +294,7 @@ function process(src,p,w,h,bl,bg,mk,ov,bb,sk,tk,mu){
 }
 let raf=0;
 function draw(){if(mode==='video'){dirty=true;return}if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!geo)return;
-  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow;
+  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow;skinArr=(P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle)?getSkin(blurred()):null;
   ctx.putImageData(new ImageData(process(geo.data,P,W,H,needB?blurred():null,P.wrinkle?blurredBig():null,hm,overlay(),P.bgBlur?bgBlurred():null,(P.bgBlur||P.bgFill!=='none')&&sjHas()?subjSoft():null,tm,muSoft()),W,H),0,0)})}
 function overlay(){if(tool==='twand'||tool==='tmask'||tool==='terase')return{m:tm,c:[0,200,230],a:.55};if(tool==='hmask'||tool==='herase'||tool==='hwand')return{m:hm,c:[40,210,120]};if((tool==='volume'||tool==='hpush')&&hmVer)return{m:hm,c:[40,210,120],a:.2};if(tool==='bgwand')return sjHas()?{m:sj,c:[255,30,30],inv:true}:null;if(tool==='rmpaint'||tool==='rmerase')return{m:rm,c:[255,30,30]};if(tool==='subj'||tool==='subjerase')return{m:sj,c:[30,110,255],a:.6};return null}
 const BGF={clear:'clear',white:[255,255,255],pink:[250,222,228],gray:[205,205,210],black:[18,18,20]};
@@ -307,7 +319,7 @@ function region(cx,cy,R,fn){const src=geo.data.slice(),s=sampler(src),o=[0,0,0],
     const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;const res=fn(x,y,dx,dy,dd,s,o);if(!res)continue;
     cat[y*W+x]|=2;const i=(y*W+x)*4,a=res[3]??1;d[i]+=(res[0]-d[i])*a;d[i+1]+=(res[1]-d[i+1])*a;d[i+2]+=(res[2]-d[i+2])*a}
   geoVer++;draw()}
-const rad=()=>Math.max(2,W*P.size/100),pow=()=>P.strength/100;
+const rad=()=>Math.max(1.2,W*P.size/100/(Z&&Z.z||1)),pow=()=>P.strength/100;
 let WS=null;
 function warpBegin(hair){const useH=hair&&hm.some(v=>v>20);WS={bit:hair?16:1,snap:geo.data.slice(),dx:new Float32Array(W*H),dy:new Float32Array(W*H),h0:useH?hm.slice():null};
   if(hair&&!useH&&!warpBegin.told){warpBegin.told=1;toast('先按「一鍵選頭髮」選好頭髮，推的時候背景就不會扭曲')}}
@@ -348,17 +360,20 @@ function smoothBrush(cx,cy){
     for(let c=0;c<3;c++){const o=crop[j+c],t=a[j+c]+(o-a[j+c])*.25,lift=t>o?1:.5;d[i+c]=o+(t-o)*f*lift}}
   geoVer++;draw()}
 let WR=null;
-function wrBegin(){const S=geo.data.slice(),r1=Math.max(3,Math.round(rad()*.6));
+function wrBegin(){const S=geo.data.slice(),r1=Math.max(2,Math.round(rad()*.5));
   const blurN=(src,r,it)=>{let a=new Uint8ClampedArray(src),b=new Uint8ClampedArray(a.length);for(let k=0;k<it;k++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}return a};
   const B1=blurN(S,r1,2),S2=new Uint8ClampedArray(S);
-  for(let i=0;i<S.length;i+=4){const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lb=.299*B1[i]+.587*B1[i+1]+.114*B1[i+2];if(lo<lb){S2[i]=B1[i];S2[i+1]=B1[i+1];S2[i+2]=B1[i+2]}}
+  for(let i=0;i<S.length;i+=4){const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lb=.299*B1[i]+.587*B1[i+1]+.114*B1[i+2];if(lo<lb||lo>lb+10){S2[i]=B1[i];S2[i+1]=B1[i+1];S2[i+2]=B1[i+2]}}
+  {const B1b=blurN(S2,r1,2);for(let i=0;i<S.length;i+=4){const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lb=.299*B1b[i]+.587*B1b[i+1]+.114*B1b[i+2];S2[i]=S[i];S2[i+1]=S[i+1];S2[i+2]=S[i+2];if(lo<lb||lo>lb+10){S2[i]=B1b[i];S2[i+1]=B1b[i+1];S2[i+2]=B1b[i+2]}}}
   const B2=blurN(S2,r1,2),Bs=blurN(S,1,1),T=new Uint8ClampedArray(S.length);
   for(let i=0;i<S.length;i+=4){for(let c=0;c<3;c++)T[i+c]=B2[i+c]+(S[i+c]-Bs[i+c])*.85;T[i+3]=255}
-  WR={src:S,T,acc:new Float32Array(W*H)}}
+  WR={src:S,T,B2,acc:new Float32Array(W*H)}}
 function wrStamp(cx,cy){if(!WR)return;const R=rad(),cap=.4+.6*pow(),flow=.3,d=geo.data,S=WR.src,T=WR.T,A=WR.acc;
   for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const dd=Math.hypot(x-cx,y-cy);if(dd>=R)continue;
     const u=1-dd/R,f=u*u*(3-2*u),j=y*W+x,a=Math.min(cap,A[j]+flow*f);if(a<=A[j])continue;A[j]=a;const i=j*4;
-    const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lt=.299*T[i]+.587*T[i+1]+.114*T[i+2],k=lt>lo?1:.15;
+    const B2=WR.B2,lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lt=.299*T[i]+.587*T[i+1]+.114*T[i+2],lb=.299*B2[i]+.587*B2[i+1]+.114*B2[i+2];
+    const cb=128-.1687*B2[i]-.3313*B2[i+1]+.5*B2[i+2],cr=128+.5*B2[i]-.4187*B2[i+1]-.0813*B2[i+2],sk=cl((cr-130)/8)*cl((182-cr)/8)*cl((cb-76)/8)*cl((140-cb)/8)*cl((lb-50)/30);
+    const crS=128+.5*S[i]-.4187*S[i+1]-.0813*S[i+2],red=cl(1-(crS-cr-5)/7)*cl(1-((S[i]-S[i+1])-64)/14),prot=cl(1-(lb-lo-24)/18),k=(lt>lo?1:.15)*prot*red*(.15+.85*sk);if(k<.01)continue;
     cat[j]|=2;for(let c=0;c<3;c++){const o=S[i+c];d[i+c]=o+(T[i+c]-o)*a*k}}}
 function wrLine(x0,y0,x1,y1){const st=Math.max(1,rad()/5),n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/st));for(let k=1;k<=n;k++)wrStamp(x0+(x1-x0)*k/n,y0+(y1-y0)*k/n);geoVer++;draw()}
 let href=[0,0,0],smart=true;
@@ -611,6 +626,7 @@ function toolDown(e){if(!tool||!geo)return;const p=pt(e);drag={...p,lx:p.x,ly:p.
     let[a,b]=faceTaps;faceTaps=[];if(a[0]>b[0])[a,b]=[b,a];const D=Math.hypot(b[0]-a[0],b[1]-a[1]);if(D<10)return toast('兩眼太近了，請重點');
     lastFace=[a,b,[(a[0]+b[0])/2,(a[1]+b[1])/2+D]];stampFaceBrows(lastFace);draw();push();renderPane();setTool(null,true);return toast('眉毛畫好了，可以用下面的滑桿調整')}
   if(tool==='bstamp'){if(!bHead){bHead=[p.x,p.y];drag=null;return toast('再點一下眉尾')}singles.push([bHead[0],bHead[1],p.x,p.y]);redrawBrows();draw();bHead=null;toast('已貼上，另一邊一樣先點眉頭再點眉尾')}
+  if(tool==='skinpick'){const d=blurred(),x0=Math.round(p.x),y0=Math.round(p.y);let cb=0,cr=0,n=0;for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=(Y*W+X)*4;cb+=128-.1687*d[i]-.3313*d[i+1]+.5*d[i+2];cr+=128+.5*d[i]-.4187*d[i+1]-.0813*d[i+2];n++}skinPick=[cb/n,cr/n];drag=null;setTool(null,true);draw();return toast('已用這個位置的膚色當標準')}
   if(tool==='twand'){const r=toothWand(p.x,p.y);if(r){if(r.red>45)toast('點的地方比較像嘴唇或皮膚，請點在牙齒中間');const m=r.m;for(let j=0;j<m.length;j++)if(m[j]>tm[j])tm[j]=m[j];bump(tm);hmVer++;if(!P.teethW){P.teethW=60;const e=document.querySelector('[data-k=teethW]');if(e){e.value=60;$('v_teethW').textContent=60}}draw()}}
   if(tool==='hwand'){const m=wand(p.x,p.y);if(m){for(let j=0;j<m.length;j++)if(m[j]>hm[j])hm[j]=m[j];hmVer++;draw()}}
   if(tool==='bgwand'){const m=wand(p.x,p.y,true);if(m){if(!sjFull){sj.fill(255);sjFull=true}for(let j=0;j<m.length;j++){if(kp[j])continue;const v=255-m[j];if(v<sj[j])sj[j]=v}sjVer++;draw()}}
@@ -662,9 +678,9 @@ function renderPane(){
   const TT=mode==='video'?{beauty:'美肌',color:'調色',filter:'濾鏡',cut:'剪輯'}:TABS;if(!TT[tab])tab='beauty';
   $('tabs').innerHTML=Object.entries(TT).map(([k,n])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${n}</button>`).join('');
   let h='';
-  if(tab==='beauty')h=`<button class="btn quick" id="auto">✦ 一鍵美顏</button>${['smooth','wrinkle','whiten','rosy'].map(slider).join('')}<p class="hint">只會作用在膚色區域，頭髮、眼睛和背景保持清楚。</p>`;
-  if(tab==='shape')h=`<div class="tools">${tb('slim','瘦臉','在臉頰邊緣往內推')}${tb('eye','大眼','點住眼睛，按越久越大')}${tb('lift','拉提','按住下垂處往上提，或往上拖')}</div><p class="hint" style="margin:0">拉提：筆刷調大（8～12），按住兩側嘴角下方、下巴線或蘋果肌下緣，按越久提越多；也可以往斜上方（耳朵方向）慢慢拖。</p>${slider('size')}${slider('strength')}<p class="hint">小技巧：筆刷調大、力道調小，慢慢推比較自然。</p>`;
-  if(tab==='heal')h=`<div class="tools">${tb('heal','祛痘筆','點一下痘痘或斑點')}${tb('wrinkle','除皺筆','沿著細紋塗抹，可重複加強')}</div>${slider('size')}${slider('strength')}<p class="hint">祛痘：筆刷圈比痘痘稍大一點效果最好。除皺：筆刷調到比細紋寬一點，沿著法令紋、眼下紋、抬頭紋一筆塗過去；一筆最多淡化到「力道」設定的程度，不夠再放開重塗一筆。只會提亮暗的紋路，保留皮膚質感。</p>`;
+  if(tab==='beauty')h=`<button class="btn quick" id="auto">✦ 一鍵美顏</button>${['smooth','wrinkle','whiten','rosy'].map(slider).join('')}<div class="tools">${tb('skinpick','點選膚色','效果不明顯或背景被影響時，點一下臉頰')}</div><p class="hint">只會作用在膚色區域，頭髮、眼睛和背景保持清楚。</p>`;
+  if(tab==='shape')h=`<div class="tools">${tb('slim','瘦臉','在臉頰邊緣往內推')}${tb('eye','大眼','點住眼睛，按越久越大')}${tb('lift','拉提','按住下垂處往上提，或往上拖')}</div><p class="hint" style="margin:0">拉提：筆刷調大（8～12），按住兩側嘴角下方、下巴線或蘋果肌下緣，按越久提越多；也可以往斜上方（耳朵方向）慢慢拖。</p>${slider('size')}${slider('strength')}<p class="hint">小技巧：先用兩指把臉放大，筆刷會跟著變細；力道調小、分幾筆慢慢推比較自然。</p>`;
+  if(tab==='heal')h=`<div class="tools">${tb('heal','祛痘筆','點一下痘痘或斑點')}${tb('wrinkle','除皺筆','沿著細紋塗抹，可重複加強')}</div>${slider('size')}${slider('strength')}<p class="hint">筆刷大小以螢幕為準：用兩指把照片放大後，筆刷會自動變細，修小臉也很精準。祛痘：筆刷圈比痘痘稍大一點效果最好。除皺：筆刷調到比細紋寬一點，沿著法令紋、眼下紋、抬頭紋一筆塗過去；一筆最多淡化到「力道」設定的程度，不夠再放開重塗一筆。只會提亮暗的紋路，保留皮膚質感。</p>`;
   if(tab==='makeup'){const pt=mkPart,key={brow:'browC',blush:'blushC',lip:'lipC',shadow:'shadowC'}[pt],am={brow:'browAmt',blush:'blushAmt',lip:'lipAmt',shadow:'shadowAmt'}[pt];
     const tip={brow:'用「點兩眼畫眉」點兩眼的黑眼珠中間，就會畫好一對眉毛，再用滑桿調高低和眉頭；也可以用「畫眉毛」自己畫。',blush:'在兩邊顴骨（笑起來最高的地方）輕輕畫一圈，邊緣會自動暈開。',lip:'建議用「精準畫口紅」：依序點 左嘴角 → 右嘴角 → 上唇最上緣 → 下唇最下緣，就會照嘴型畫好；小地方再用「畫口紅」「擦掉」修。',shadow:'在上眼皮、靠近睫毛的地方畫，邊緣會自動暈開；不要畫到眼白。'}[pt];
     h=`<div class="tools">${Object.entries(MKN).map(([k,n])=>`<button data-mp="${k}" aria-pressed="${pt===k}">${n}</button>`).join('')}</div>
@@ -702,7 +718,7 @@ function renderPane(){
   const CLN={beauty:'美肌',shape:'塑形',heal:'修瑕',hair:'頭髮',teeth:'牙齒',makeup:'全部妝容',erase:'消除與背景',color:'調色',filter:'濾鏡',cut:'剪輯'};
   if(CLN[tab])h+=`<button class="btn" id="clrTab" style="justify-content:center;border-style:dashed">清除${CLN[tab]}</button>`;
   $('pane').innerHTML=h;
-  const TL={shape:['slim','eye','lift'],heal:['heal','wrinkle'],teeth:['twand','tmask','terase'],makeup:['lip4','brow2','bstamp','mbrow','ebrow','mblush','eblush','lwand','mlip','elip','mshadow','eshadow'],hair:['hwand','hmask','herase','volume','hpush'],erase:['rmpaint','rmerase','clonesrc','clone','bgwand','subj','subjerase']};if(!TL[tab]||!TL[tab].includes(tool))setTool(null,true);
+  const TL={beauty:['skinpick'],shape:['slim','eye','lift'],heal:['heal','wrinkle'],teeth:['twand','tmask','terase'],makeup:['lip4','brow2','bstamp','mbrow','ebrow','mblush','eblush','lwand','mlip','elip','mshadow','eshadow'],hair:['hwand','hmask','herase','volume','hpush'],erase:['rmpaint','rmerase','clonesrc','clone','bgwand','subj','subjerase']};if(!TL[tab]||!TL[tab].includes(tool))setTool(null,true);
   if(tab==='filter')thumbs();
 }
 function restoreCat(bit){if(!cat||!base)return 0;const d=geo.data,b=base.data;let n=0;for(let j=0;j<cat.length;j++)if(cat[j]&bit){const i=j*4;d[i]=b[i];d[i+1]=b[i+1];d[i+2]=b[i+2];cat[j]&=~bit;n++}if(n)geoVer++;return n}
@@ -751,7 +767,7 @@ $('pane').addEventListener('click',e=>{
   if(e.target.closest('#clrBg')){sj.fill(0);kp.fill(0);sjFull=false;sjVer++;P.bgFill='none';renderPane();draw();push()}
   const hc=e.target.closest('[data-hc]');if(hc){setTool(null,true);P.hairColor=hc.dataset.hc;document.querySelectorAll('[data-hc]').forEach(x=>x.setAttribute('aria-pressed',x===hc));if(P.hairColor!=='none'&&!hm.some(v=>v))toast('先用「畫範圍」塗出頭髮才會上色');draw();push()}
   const p=e.target.closest('[data-p]');if(p){P.preset=p.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===p));draw();push()}
-  if(e.target.closest('#auto')){Object.assign(P,{smooth:45,wrinkle:40,whiten:35,rosy:25,bright:4,clarity:20});renderPane();draw();push();toast('已套用一鍵美顏，可再微調')}
+  if(e.target.closest('#auto')){Object.assign(P,{smooth:55,wrinkle:45,whiten:40,rosy:25,clarity:15});renderPane();draw();push();toast('已套用一鍵美顏。如果背景也變亮，按「點選膚色」點一下臉頰')}
 });
 
 /* ---------- 比對與儲存 ---------- */
@@ -764,7 +780,7 @@ document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.clos
 cmp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')showOrig(e)});cmp.addEventListener('keyup',hideOrig);
 
 $('save').onclick=()=>{if(mode==='video')return exportVideo();if(!geo)return;
-  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow,c=document.createElement('canvas');c.width=W;c.height=H;
+  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow;skinArr=(P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle)?getSkin(blurred()):null;const c=document.createElement('canvas');c.width=W;c.height=H;
   c.getContext('2d').putImageData(new ImageData(process(geo.data,P,W,H,needB?blurred():null,P.wrinkle?blurredBig():null,hm,null,P.bgBlur?bgBlurred():null,(P.bgBlur||P.bgFill!=='none')&&sjHas()?subjSoft():null,tm,muSoft()),W,H),0,0);
   const png=P.bgFill==='clear'&&sjHas(),n=new Date(),name=`修圖_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.${png?'png':'jpg'}`;
   c.toBlob(async blob=>{
