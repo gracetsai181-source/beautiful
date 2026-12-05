@@ -1,0 +1,17 @@
+{
+  "name": "柔光人像修圖",
+  "short_name": "柔光修圖",
+  "description": "磨皮、除皺、頭髮、妝容、牙齒、消除路人、去背與影片美顏，照片只在手機裡處理。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbefed",
+  "theme_color": "#e2557a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

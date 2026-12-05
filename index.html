@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>柔光人像修圖</title>
+<meta name="theme-color" content="#e2557a">
+<meta name="description" content="柔光人像修圖：磨皮、除皺、美白、頭髮、妝容、牙齒、消除路人、去背與影片美顏，全部在手機瀏覽器裡完成，照片不上傳。">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="柔光修圖">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 溫柔、輕巧，像隨身化妝鏡，朋友一看就會用
+   IDEA: 一面打光化妝鏡，照片是鏡面，工具像化妝盒裡的一格格抽屜
+   PICTURE: 照片本身就是主角，佔滿第一屏；未上傳時是示範插畫
+   COLOUR and TYPE: 霧玫瑰底、深莓色字、珊瑚粉重點；Noto Sans TC
+   LAYOUT: 桌機左鏡右盒，手機上下堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#fbefed,#1d1519);--panel:light-dark(#ffffff,#2a1f25);--ink:light-dark(#2b1822,#f6e6ea);--soft:light-dark(#7d5b6a,#c9a9b6);--line:light-dark(#efd6d9,#3d2d35);--acc:#e2557a;--acc2:light-dark(#fde3ea,#4a2533);--mirror:light-dark(#f4dcdf,#130e11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px max(3vw,14px);border-bottom:1px solid var(--line)}
+.top h1{font-size:22px;line-height:1.1;margin:0 auto 0 0;font-weight:700;letter-spacing:.02em}
+.top h1 span{display:block;font-size:13px;font-weight:400;color:var(--soft);letter-spacing:0}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn svg{width:18px;height:18px}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+@media(max-width:600px){.top{gap:8px}.top h1{flex-basis:100%}.btn{padding:0 12px}}
+</style>
+<header class="top">
+  <h1>柔光人像修圖<span>照片和影片只在你的瀏覽器裡處理，不會上傳</span></h1>
+  <label class="btn" for="file" id="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg><span id="pickT">選照片／影片</span></label>
+  <input id="file" type="file" accept="image/*,video/*">
+  <button class="btn" id="undo" aria-label="復原" disabled>↶ 復原</button>
+  <button class="btn" id="redo" aria-label="重做" disabled>↷</button>
+  <button class="btn" id="reset">放棄修改</button>
+  <button class="btn" id="cmp">按住比對</button>
+  <button class="btn main" id="save">儲存照片</button>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;min-height:calc(100vh - 80px)}
+.mirror{background:var(--mirror);display:grid;place-items:center;padding:clamp(12px,3vw,36px);position:relative}
+.stage{position:relative;line-height:0;box-shadow:0 18px 50px -20px rgba(80,20,40,.45),0 0 0 8px var(--panel);border-radius:6px}
+#cv{background:repeating-conic-gradient(#e4dfe1 0 25%,#fff 0 50%) 0 0/20px 20px;display:block;max-width:100%;max-height:calc(100vh - 150px);border-radius:6px;touch-action:auto}
+#ring{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.tag{position:absolute;left:12px;top:12px;line-height:1.3;background:rgba(0,0,0,.55);color:#fff;font-size:13px;padding:4px 10px;border-radius:12px;pointer-events:none}
+#orig{display:none}
+.drop{outline:3px dashed var(--acc);outline-offset:-10px}
+#vcv{display:none;max-width:100%;max-height:calc(100vh - 220px);border-radius:6px;background:#000}
+.vbar{display:none;align-items:center;gap:10px;width:min(100%,720px);margin-top:18px}
+.vbar .btn{flex:none;width:48px;padding:0;justify-content:center}
+.vbar input{flex:1}
+.vbar span{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mirror.video{align-content:center}
+.mirror.video #vcv{display:block}.mirror.video #cv{display:none}.mirror.video .vbar{display:flex}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}#cv{max-height:58vh}#vcv{max-height:52vh}}
+</style>
+<main class="wrap">
+  <section class="mirror" id="mirror">
+    <div class="stage" id="stage">
+      <canvas id="cv" width="10" height="10"></canvas>
+      <div id="ring"></div>
+      <div class="tag" id="sample">示範插畫・按「選照片」換成你的照片</div>
+      <canvas id="vcv" width="10" height="10"></canvas>
+      <div class="tag" id="orig">原圖</div>
+    </div>
+    <div class="vbar"><button class="btn" id="play" aria-label="播放">▶</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="播放位置"><span id="vtime">0:00 / 0:00</span></div>
+    <video id="vid" playsinline preload="auto" style="display:none"></video>
+  </section>
+
+<style>
+.box{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);scroll-snap-type:x mandatory}
+.tabs button{flex:1 0 auto;min-height:52px;padding:0 14px;border:0;background:none;border-bottom:3px solid transparent;scroll-snap-align:start;font-weight:500;color:var(--soft)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.pane{padding:18px 20px 28px;display:grid;gap:16px}
+.quick{width:100%;justify-content:center;background:var(--acc2);border-color:transparent;font-weight:700}
+.sl{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;align-items:center;gap:10px}
+.sl span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
+.hint{font-size:14px;color:var(--soft);margin:0}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.tools button{min-height:64px;border-radius:14px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;gap:2px;padding:8px;line-height:1.2}
+.tools button small{color:var(--soft);font-size:13px}
+.tools button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2)}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.sw button{border:2px solid transparent;border-radius:12px;background:none;padding:4px 0;display:grid;justify-items:center;gap:4px;font-size:13px;line-height:1.2}
+.sw i{width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.sw button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.presets button{border:2px solid transparent;border-radius:12px;padding:0;background:none;overflow:hidden;display:grid;font-size:14px;line-height:1.2}
+.presets canvas{width:100%;aspect-ratio:1;display:block}
+.presets b{padding:6px 0;font-weight:500}
+.presets button[aria-pressed=true]{border-color:var(--acc)}
+.presets button[aria-pressed=true] b{color:var(--acc)}
+@media(max-width:860px){.box{border-left:0;border-top:1px solid var(--line)}}
+</style>
+  <aside class="box">
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <div class="pane" id="pane"></div>
+  </aside>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.sheet{position:fixed;inset:0;background:rgba(20,8,14,.82);display:none;place-items:center;padding:20px;z-index:8}
+.sheet.on{display:grid}
+.sheet div{max-width:min(520px,100%);text-align:center;color:#fff;display:grid;gap:12px}
+.sheet img{max-width:100%;max-height:70vh;border-radius:8px}
+</style>
+<div class="toast" id="toast"></div>
+<div class="sheet" id="prog" role="dialog" aria-label="匯出影片"><div><p style="margin:0;font-weight:700">正在匯出影片…</p><p style="margin:0;font-size:14px">匯出時間跟影片長度差不多，請保持畫面開著</p><div style="height:10px;background:rgba(255,255,255,.2);border-radius:5px;overflow:hidden"><div id="pbar" style="height:100%;width:0;background:var(--acc)"></div></div><button class="btn" id="pcancel" style="justify-self:center;color:var(--ink)">取消</button></div></div>
+<div class="sheet" id="ask" role="dialog" aria-label="放棄修改"><div style="background:var(--panel);color:var(--ink);padding:22px;border-radius:16px;max-width:360px">
+  <p style="margin:0;font-weight:700;font-size:18px">要放棄目前的修改嗎？</p><p style="margin:0;font-size:15px;color:var(--soft)">放棄後就沒辦法復原。</p>
+  <button class="btn main" id="askReset" style="justify-content:center">放棄修改，回到原圖重修</button>
+  <label class="btn" for="file" id="askPick" style="justify-content:center">放棄修改，換一張照片／影片</label>
+  <button class="btn" id="askDel" style="justify-content:center;color:#c0392b;border-color:#e8b4b0">刪除匯入的照片／影片</button>
+  <button class="btn" id="askCancel" style="justify-content:center">繼續修</button></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="儲存照片"><div><p style="margin:0">長按（手機）或右鍵（電腦）圖片即可儲存</p><img id="outimg" alt="修好的照片"><button class="btn" id="closeSheet" style="justify-self:center;color:var(--ink)">關閉</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
+const MAX=1600;
+let W=0,H=0,base=null,geo=null,geoVer=0,blurCache={ver:-1,data:null},bigCache={ver:-1,data:null},hist=[],hi=-1,tab='beauty',tool=null,dl=null,isSample=true;
+const P0={browInL:0,browInR:0,browLiftL:0,browLiftR:0,gapMax:12,alignAmt:80,browShape:'natural',browT:22,browC:'dark',browAmt:75,blushC:'peach',blushAmt:50,lipC:'red',lipAmt:60,shadowC:'earth',shadowAmt:50,teethW:0,teethB:0,bgFill:'none',tol:30,bgBlur:0,hairColor:'none',hairAmt:70,hairDense:0,hairShine:0,smooth:0,wrinkle:0,whiten:0,rosy:0,bright:0,contrast:0,sat:0,warm:0,clarity:0,vignette:0,preset:'none',size:5,strength:50};
+let mkPart='brow',MU={brow:null,blush:null,lip:null,shadow:null},VER=new Map();const bump=a=>VER.set(a,(VER.get(a)||0)+1);
+const MKC={brow:{dark:['深棕',[70,48,38]],ash:['灰棕',[105,92,84]],chest:['栗棕',[115,72,46]],black:['黑色',[32,28,28]]},blush:{peach:['蜜桃',[250,160,140]],rose:['玫瑰',[236,118,140]],coral:['珊瑚',[246,128,108]],berry:['莓果',[200,88,122]],apricot:['杏橘',[246,170,118]]},lip:{red:['正紅',[200,28,45]],bean:['豆沙',[176,96,96]],maple:['楓葉',[172,62,40]],pink:['粉嫩',[236,120,142]],plum:['莓紫',[140,40,82]],nude:['裸色',[200,142,122]]},shadow:{earth:['大地',[150,100,74]],rosegold:['玫瑰金',[200,130,114]],lilac:['粉紫',[172,122,172]],smoky:['煙燻',[62,56,62]],peach:['蜜桃',[230,150,120]]}};
+const MKN={brow:'眉毛',blush:'腮紅',lip:'口紅',shadow:'眼影'};
+let tm=null,cat=null,sjFull=false,kp=null,P={...P0},hm=null,hmVer=0,rm=null,sj=null,sjVer=0,cloneSrc=null,cloneOff=null;
+const HAIR={none:['原色',null],choco:['巧克力',[92,52,34]],tea:['奶茶',[176,130,96]],wine:['酒紅',[128,30,48]],blue:['霧藍',[70,92,128]],gold:['亞麻金',[205,170,110]],pink:['蜜桃粉',[214,120,140]],ash:['灰銀',[150,150,156]],black:['黑茶',[38,30,28]]};
+const PRESETS={none:['原圖',{}],clear:['清透',{bright:6,contrast:-4,sat:-6,warm:-6}],jp:['日系',{bright:10,contrast:-14,sat:-18,warm:-4,fade:18}],sun:['暖陽',{warm:18,sat:8,bright:4}],cream:['奶油',{warm:10,contrast:-10,sat:-10,fade:14,bright:6}],bw:['黑白',{bw:1,contrast:10}],film:['電影',{contrast:12,sat:-8,fade:10,teal:1}]};
+const TABS={beauty:'美肌',shape:'塑形',heal:'修瑕',hair:'頭髮',teeth:'牙齒',makeup:'妝容',erase:'消除',color:'調色',filter:'濾鏡'};
+const SL={browInL:['左眉頭',-20,20],browInR:['右眉頭',-20,20],browLiftL:['左眉高低',-30,30],browLiftR:['右眉高低',-30,30],gapMax:['牙縫寬度',2,40],alignAmt:['整齊程度',10,100],browT:['眉毛粗細',8,45],browAmt:['濃淡',0,100],blushAmt:['濃淡',0,100],lipAmt:['濃淡',0,100],shadowAmt:['濃淡',0,100],teethW:['牙齒美白',0,100],teethB:['牙齒亮度',0,100],tol:['選取範圍',10,90],bgBlur:['背景模糊',0,100],hairAmt:['染色濃度',0,100],hairDense:['濃密',0,100],hairShine:['光澤',0,100],smooth:['磨皮',0,100],wrinkle:['除皺',0,100],whiten:['美白',0,100],rosy:['紅潤',0,100],bright:['亮度',-50,50],contrast:['對比',-50,50],sat:['飽和度',-50,50],warm:['色溫',-50,50],clarity:['清晰',0,100],vignette:['暗角',0,100],size:['筆刷大小',.5,15,.5],strength:['力道',5,100]};
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+/* ---------- 載入 ---------- */
+function loadSource(src){
+  const s=Math.min(1,MAX/Math.max(src.width,src.height));
+  W=Math.round(src.width*s);H=Math.round(src.height*s);
+  cv.width=W;cv.height=H;ctx.drawImage(src,0,0,W,H);
+  base=ctx.getImageData(0,0,W,H);
+  geo=new ImageData(new Uint8ClampedArray(base.data),W,H);geoVer++;hm=new Uint8Array(W*H);tm=new Uint8Array(W*H);hmVer++;for(const k in MU){MU[k]=new Uint8Array(W*H);bump(MU[k])}lastFace=null;faceTaps=[];singles=[];rm=new Uint8Array(W*H);sj=new Uint8Array(W*H);kp=new Uint8Array(W*H);cat=new Uint8Array(W*H);sjFull=false;sjVer++;cloneSrc=null;cloneOff=null;
+  P={...P0,size:P.size,strength:P.strength,tol:P.tol};hist=[];hi=-1;push();draw();renderPane();
+}
+function samplePortrait(){
+  const c=document.createElement('canvas');c.width=900;c.height=1100;const g=c.getContext('2d');
+  let gr=g.createLinearGradient(0,0,900,1100);gr.addColorStop(0,'#f3c9c4');gr.addColorStop(1,'#9fb7c9');g.fillStyle=gr;g.fillRect(0,0,900,1100);
+  g.fillStyle='#3b2420';g.beginPath();g.ellipse(450,470,300,360,0,0,7);g.fill();g.fillRect(150,470,600,520);
+  g.fillStyle='#e9b49b';g.fillRect(385,700,130,220);g.beginPath();g.ellipse(450,1100,330,190,0,0,7);g.fillStyle='#c25a6e';g.fill();
+  gr=g.createRadialGradient(420,440,40,450,500,300);gr.addColorStop(0,'#f8d2bd');gr.addColorStop(1,'#df9f86');g.fillStyle=gr;
+  g.beginPath();g.ellipse(450,500,215,280,0,0,7);g.fill();
+  for(let i=0;i<5000;i++){const a=Math.random()*7,r=Math.sqrt(Math.random())*0.95,x=450+Math.cos(a)*r*215,y=500+Math.sin(a)*r*280;g.fillStyle=`rgba(${120+Math.random()*60|0},60,50,${Math.random()*.18})`;g.fillRect(x,y,2+Math.random()*3,2+Math.random()*3)}
+  [[360,600,9],[548,470,7],[510,650,8],[395,420,6]].forEach(([x,y,r])=>{gr=g.createRadialGradient(x,y,0,x,y,r*2);gr.addColorStop(0,'#b8433f');gr.addColorStop(1,'rgba(200,80,70,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r*2,0,7);g.fill()});
+  g.fillStyle='#3b2420';g.beginPath();g.ellipse(450,260,240,110,0,3.14,6.3);g.fill();
+  [[370,470],[530,470]].forEach(([x,y])=>{g.fillStyle='#fff';g.beginPath();g.ellipse(x,y,40,18,0,0,7);g.fill();g.fillStyle='#4a2c22';g.beginPath();g.arc(x,y,15,0,7);g.fill();g.fillStyle='#fff';g.fillRect(x+3,y-8,5,5);g.strokeStyle='#3b2420';g.lineWidth=7;g.beginPath();g.moveTo(x-48,y-50);g.quadraticCurveTo(x,y-70,x+48,y-48);g.stroke()});
+  g.strokeStyle='#c98a74';g.lineWidth=4;g.beginPath();g.moveTo(450,500);g.lineTo(435,580);g.lineTo(458,585);g.stroke();
+  g.fillStyle='#cf5f6d';g.beginPath();g.ellipse(450,655,55,20,0,0,7);g.fill();
+  return c;
+}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''});
+function openFile(f){
+  if(f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name))return openVideo(f);
+  if(!f.type.startsWith('image/'))return toast('請選擇照片或影片');
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{isSample=false;if(mode==='video'){finishExport(true);vid.pause();mode='photo';setMode()}$('sample').style.display='none';loadSource(im);URL.revokeObjectURL(url);$('pickT').textContent='換照片／影片';toast('照片已載入')};
+  im.onerror=()=>toast('這個格式讀不了，換一張 JPG 或 PNG 試試');im.src=url;
+}
+const mir=$('mirror');
+mir.addEventListener('dragover',e=>{e.preventDefault();mir.classList.add('drop')});
+mir.addEventListener('dragleave',()=>mir.classList.remove('drop'));
+mir.addEventListener('drop',e=>{e.preventDefault();mir.classList.remove('drop');const f=e.dataTransfer.files[0];if(f)openFile(f)});
+
+/* ---------- 歷史 ---------- */
+function snapMU(){const last=hist[hi],o={};for(const k in MU){const v=VER.get(MU[k]);o[k]=last&&last.mu&&last.mu[k].v===v&&last.mu[k].src===MU[k]?last.mu[k]:{a:MU[k].slice(),v,src:MU[k]}}return o}
+function push(){if(mode==='video')return;hist=hist.slice(0,hi+1);hist.push({g:new ImageData(new Uint8ClampedArray(geo.data),W,H),m:hm.slice(),t:tm.slice(),s:sj.slice(),k:kp.slice(),f:sjFull,ct:cat.slice(),mu:snapMU(),lf:lastFace?Object.assign(lastFace.map(a=>a.slice()),{off:lastFace.off}):null,sb:singles.map(a=>a.slice()),p:{...P}});if(hist.length>15)hist.shift();hi=hist.length-1;btns()}
+function restore(i){hi=i;const h=hist[i];geo=new ImageData(new Uint8ClampedArray(h.g.data),W,H);geoVer++;hm=h.m.slice();tm=h.t.slice();hmVer++;sj=h.s.slice();kp=h.k.slice();sjFull=h.f;sjVer++;rm.fill(0);if(h.ct)cat=h.ct.slice();if(h.mu)for(const k in MU){MU[k]=h.mu[k].a.slice();bump(MU[k])}lastFace=h.lf?Object.assign(h.lf.map(a=>a.slice()),{off:h.lf.off}):null;singles=(h.sb||[]).map(a=>a.slice());P={...h.p,size:P.size,strength:P.strength};draw();renderPane();btns()}
+function btns(){$('undo').disabled=hi<=0;$('redo').disabled=hi>=hist.length-1}
+$('undo').onclick=()=>hi>0&&restore(hi-1);
+$('redo').onclick=()=>hi<hist.length-1&&restore(hi+1);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?$('redo').click():$('undo').click()}});
+
+/* ---------- 影像處理 ---------- */
+function boxPass(s,d,w,h,r,horiz){
+  const n=r*2+1,L=horiz?w:h,M=horiz?h:w;
+  for(let m=0;m<M;m++)for(let c=0;c<3;c++){
+    const at=k=>((horiz?m*w+k:k*w+m)<<2)+c;let sum=0;
+    for(let k=-r;k<=r;k++)sum+=s[at(Math.min(L-1,Math.max(0,k)))];
+    for(let k=0;k<L;k++){d[at(k)]=sum/n;sum+=s[at(Math.min(L-1,k+r+1))]-s[at(Math.max(0,k-r))]}
+  }
+}
+function blurred(){
+  if(blurCache.ver===geoVer)return blurCache.data;
+  const r=Math.max(2,Math.round(Math.max(W,H)/220));
+  let a=new Uint8ClampedArray(geo.data),b=new Uint8ClampedArray(a.length);
+  for(let i=0;i<3;i++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}
+  blurCache={ver:geoVer,data:a};return a;
+}
+function blurredBig(){
+  if(bigCache.ver===geoVer)return bigCache.data;
+  const r=Math.max(5,Math.round(Math.max(W,H)/90));
+  let a=new Uint8ClampedArray(geo.data),b=new Uint8ClampedArray(a.length);
+  for(let i=0;i<3;i++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}
+  bigCache={ver:geoVer,data:a};return a;
+}
+const cl=v=>v<0?0:v>1?1:v;
+const BS={sm:.3,wr:.45,wh:.5,ro:.6,clr:.6};
+function process(src,p,w,h,bl,bg,mk,ov,bb,sk,tk,mu){
+  const TW=(p.teethW||0)/100,TB=(p.teethB||0)/100,useT=tk&&(TW||TB),pr=PRESETS[p.preset][1],out=new Uint8ClampedArray(src.length),BF=sk&&p.bgFill&&p.bgFill!=='none'?BGF[p.bgFill]:null;
+  const HC=HAIR[p.hairColor||'none'][1],ha=(p.hairAmt||0)/100,hd=(p.hairDense||0)/100,hs=(p.hairShine||0)/100,useH=mk&&(HC||hd||hs),wr=p.wrinkle/100*BS.wr,sm=p.smooth/100*BS.sm,wh=p.whiten/100*BS.wh,ro=p.rosy/100*BS.ro,clr=p.clarity/100*BS.clr;
+  const br=1+(p.bright+(pr.bright||0))/100,ct=1+(p.contrast+(pr.contrast||0))/100,st=1+(p.sat+(pr.sat||0))/100,wm=(p.warm+(pr.warm||0))*.6,fd=pr.fade||0,vg=p.vignette/100*.6;
+  for(let y=0,i=0;y<h;y++){const ny=y/h-.5;for(let x=0;x<w;x++,i+=4){
+    let r=src[i],g=src[i+1],b=src[i+2];
+    if(bb){const a=1-(sk?sk[i>>2]/255:0);if(a){r+=(bb[i]-r)*a;g+=(bb[i+1]-g)*a;b+=(bb[i+2]-b)*a}}
+    if(bl&&(sm||wh||ro||clr||wr)){
+      const R=bl[i],G=bl[i+1],B=bl[i+2];
+      const Y=.299*R+.587*G+.114*B,cb=128-.1687*R-.3313*G+.5*B,cr=128+.5*R-.4187*G-.0813*B;
+      const m=cl((cr-133)/8)*cl((180-cr)/8)*cl((cb-78)/8)*cl((138-cb)/8)*cl((Y-45)/30);
+      if(wr&&m&&bg){const R2=bg[i],G2=bg[i+1],B2=bg[i+2],dl=(.299*R2+.587*G2+.114*B2)-(.299*r+.587*g+.114*b);
+        if(dl>0){const a=cl(wr*1.4)*m*cl(dl/6)*Math.exp(-dl*dl/2600);r+=(R2-r)*a;g+=(G2-g)*a;b+=(B2-b)*a}}
+      if(sm&&m){const d=Math.abs(r-R)+Math.abs(g-G)+Math.abs(b-B),a=cl(sm*1.7)*m*Math.exp(-d*d/5000);r+=(R-r)*a;g+=(G-g)*a;b+=(B-b)*a}
+      if(wh&&m){const a=wh*m*.32;r+=(255-r)*a;g+=(255-g)*a;b+=(255-b)*a*1.05}
+      if(ro&&m){r+=ro*m*14;g-=ro*m*3;b+=ro*m*2}
+      if(clr){const a=clr*(1-m*.8)*1.2;r+=(r-R)*a;g+=(g-G)*a;b+=(b-B)*a}
+    }
+    if(useH){const mv=mk[i>>2];if(mv){const a=mv/255;
+      if(hd){const L0=(.299*r+.587*g+.114*b)/255,k=1-hd*a*.45*L0;r*=k;g*=k;b*=k}
+      if(hs&&bl){const dd=Math.abs(r-bl[i])+Math.abs(g-bl[i+1])+Math.abs(b-bl[i+2]),t=hs*a*1.6*Math.exp(-dd*dd/1800);r+=(r-bl[i])*t;g+=(g-bl[i+1])*t;b+=(b-bl[i+2])*t;const L1=.299*r+.587*g+.114*b;if(L1>bl[i]*.3+bl[i+1]*.59+bl[i+2]*.11){const u=hs*a*.18;r+=(255-r)*u;g+=(255-g)*u;b+=(255-b)*u}}
+      if(HC&&ha){const L2=(.299*r+.587*g+.114*b)/255,k=Math.min(1.6,L2*1.1+.7),q=ha*a;r+=(HC[0]*k-r)*q;g+=(HC[1]*k-g)*q;b+=(HC[2]*k-b)*q}
+      }}
+    if(useT){const tv=tk[i>>2];if(tv){const L=.299*r+.587*g+.114*b,a=tv/255*cl((L-45)/50)*cl(1-(r-g-42)/40);
+      if(a){if(TW){const q=Math.min(1,TW*1.1)*a;r=L+(r-L)*(1-q);g=L+(g-L)*(1-q);b=L+(b-L)*(1-q);b+=TW*a*10;const u=TW*a*.16;r+=(255-r)*u;g+=(255-g)*u;b+=(255-b)*u}
+        if(TB){const q=TB*.5*a;r+=(255-r)*q;g+=(255-g)*q;b+=(255-b)*q}}}}
+    if(mu){const k=i>>2;
+      if(mu.shadow){const a=mu.shadow[k]/255*p.shadowAmt/100*1.1;if(a>.004){const C=MKC.shadow[p.shadowC][1];r+=(r*C[0]/255*1.05-r)*a;g+=(g*C[1]/255*1.05-g)*a;b+=(b*C[2]/255*1.05-b)*a}}
+      if(mu.blush){const a=mu.blush[k]/255*p.blushAmt/100*.55;if(a>.004){const C=MKC.blush[p.blushC][1];r+=(Math.min(255,r*C[0]/255*1.25)-r)*a;g+=(g*C[1]/255*1.25-g)*a;b+=(b*C[2]/255*1.25-b)*a}}
+      if(mu.brow){const Lb=.299*r+.587*g+.114*b,a=mu.brow[k]/255*.92*cl((Lb-55)/70)*(mk?1-mk[k]/255:1);if(a>.004){const C=MKC.brow[p.browC][1],am=p.browAmt/100,tx=(Lb-165)*.08,B0=bl?bl[i]:r,B1=bl?bl[i+1]:g,B2=bl?bl[i+2]:b;r+=(C[0]*am+B0*(1-am)+tx-r)*a;g+=(C[1]*am+B1*(1-am)+tx-g)*a;b+=(C[2]*am+B2*(1-am)+tx-b)*a}}
+      if(mu.lip){const a=mu.lip[k]/255*p.lipAmt/100*.8;if(a>.004){const C=MKC.lip[p.lipC][1],L=(.299*r+.587*g+.114*b)/255,q=Math.min(1.5,L*1.25+.35);r+=(C[0]*q-r)*a;g+=(C[1]*q-g)*a;b+=(C[2]*q-b)*a}}}
+    r*=br;g*=br;b*=br;
+    r=(r-128)*ct+128;g=(g-128)*ct+128;b=(b-128)*ct+128;
+    let L=.299*r+.587*g+.114*b;
+    r=L+(r-L)*st;g=L+(g-L)*st;b=L+(b-L)*st;
+    r+=wm;b-=wm;
+    if(fd){const k=1-fd/255;r=fd+r*k;g=fd+g*k;b=fd+b*k}
+    if(pr.teal){const t=(L/255-.5)*18;r+=t;g+=t*.2;b-=t}
+    if(pr.bw){L=.299*r+.587*g+.114*b;r=g=b=L}
+    if(vg){const nx=x/w-.5,v=1-vg*(nx*nx+ny*ny)*2;r*=v;g*=v;b*=v}
+    let al=src[i+3];if(BF){const a=1-sk[i>>2]/255;if(a){if(BF==='clear')al*=1-a;else{r+=(BF[0]-r)*a;g+=(BF[1]-g)*a;b+=(BF[2]-b)*a}}}
+    if(ov){let v=ov.m[i>>2];if(ov.inv)v=255-v;if(v){const q=v/255*(ov.a||.45),c=ov.c;r+=(c[0]-r)*q;g+=(c[1]-g)*q;b+=(c[2]-b)*q}}
+    out[i]=r;out[i+1]=g;out[i+2]=b;out[i+3]=al;
+  }}
+  return out;
+}
+let raf=0;
+function draw(){if(mode==='video'){dirty=true;return}if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!geo)return;
+  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow;
+  ctx.putImageData(new ImageData(process(geo.data,P,W,H,needB?blurred():null,P.wrinkle?blurredBig():null,hm,overlay(),P.bgBlur?bgBlurred():null,(P.bgBlur||P.bgFill!=='none')&&sjHas()?subjSoft():null,tm,muSoft()),W,H),0,0)})}
+function overlay(){if(tool==='twand'||tool==='tmask'||tool==='terase')return{m:tm,c:[0,200,230],a:.55};if(tool==='hmask'||tool==='herase'||tool==='hwand')return{m:hm,c:[40,210,120]};if((tool==='volume'||tool==='hpush')&&hmVer)return{m:hm,c:[40,210,120],a:.2};if(tool==='bgwand')return sjHas()?{m:sj,c:[255,30,30],inv:true}:null;if(tool==='rmpaint'||tool==='rmerase')return{m:rm,c:[255,30,30]};if(tool==='subj'||tool==='subjerase')return{m:sj,c:[30,110,255],a:.6};return null}
+const BGF={clear:'clear',white:[255,255,255],pink:[250,222,228],gray:[205,205,210],black:[18,18,20]};
+const muC={};
+function muSoft(){const o={};let any=false;for(const k in MU){const a=MU[k];if(!a)continue;const v=VER.get(a);const rr={brow:1,blush:Math.round(Math.max(W,H)/70),lip:1,shadow:Math.round(Math.max(W,H)/150)}[k];
+  if(!muC[k]||muC[k].v!==v||muC[k].a!==a){const has=a.some(x=>x);muC[k]={v,a,d:has?(rr>1?blur1(a,W,H,rr):a):null}}if(muC[k].d){o[k]=muC[k].d;any=true}}return any?o:null}
+let sjHV=-1,sjHB=false;function sjHas(){if(sjHV!==sjVer){sjHB=sj.some(v=>v);sjHV=sjVer}return sjHB}
+let bbCache={k:'',d:null},skCache={k:'',d:null};
+function bgBlurred(){const r=Math.max(1,Math.round(P.bgBlur/100*Math.max(W,H)/30)),k=geoVer+'_'+r;if(bbCache.k===k)return bbCache.d;
+  let a=new Uint8ClampedArray(geo.data),b=new Uint8ClampedArray(a.length);for(let i=0;i<3;i++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}bbCache={k,d:a};return a}
+function blur1(m,w,h,r){let a=Float32Array.from(m),b=new Float32Array(a.length);const n=2*r+1;
+  for(let it=0;it<2;it++){for(let y=0;y<h;y++){let s=0;for(let k=-r;k<=r;k++)s+=a[y*w+Math.min(w-1,Math.max(0,k))];for(let x=0;x<w;x++){b[y*w+x]=s/n;s+=a[y*w+Math.min(w-1,x+r+1)]-a[y*w+Math.max(0,x-r)]}}
+    for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=b[Math.min(h-1,Math.max(0,k))*w+x];for(let y=0;y<h;y++){a[y*w+x]=s/n;s+=b[Math.min(h-1,y+r+1)*w+x]-b[Math.max(0,y-r)*w+x]}}}
+  return a}
+function subjSoft(){const k=sjVer+'_'+W;if(skCache.k===k)return skCache.d;const d=blur1(sj,W,H,Math.max(2,Math.round(Math.max(W,H)/300)));skCache={k,d};return d}
+
+/* ---------- 筆刷 ---------- */
+function sampler(d){return(x,y,o)=>{x=Math.min(W-1.001,Math.max(0,x));y=Math.min(H-1.001,Math.max(0,y));const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=(y0*W+x0)*4,j=i+W*4;
+  for(let c=0;c<3;c++)o[c]=(d[i+c]*(1-fx)+d[i+4+c]*fx)*(1-fy)+(d[j+c]*(1-fx)+d[j+4+c]*fx)*fy;return o}}
+function region(cx,cy,R,fn){const src=geo.data.slice(),s=sampler(src),o=[0,0,0],d=geo.data;
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){
+    const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;const res=fn(x,y,dx,dy,dd,s,o);if(!res)continue;
+    cat[y*W+x]|=2;const i=(y*W+x)*4,a=res[3]??1;d[i]+=(res[0]-d[i])*a;d[i+1]+=(res[1]-d[i+1])*a;d[i+2]+=(res[2]-d[i+2])*a}
+  geoVer++;draw()}
+const rad=()=>Math.max(2,W*P.size/100),pow=()=>P.strength/100;
+let WS=null;
+function warpBegin(hair){const useH=hair&&hm.some(v=>v>20);WS={bit:hair?16:1,snap:geo.data.slice(),dx:new Float32Array(W*H),dy:new Float32Array(W*H),h0:useH?hm.slice():null};
+  if(hair&&!useH&&!warpBegin.told){warpBegin.told=1;toast('先按「一鍵選頭髮」選好頭髮，推的時候背景就不會扭曲')}}
+function warpRender(x0,y0,x1,y1){const s=WS.snap,d=geo.data,H0=WS.h0,DX=WS.dx,DY=WS.dy;
+  x0=Math.max(0,x0|0);y0=Math.max(0,y0|0);x1=Math.min(W-1,Math.ceil(x1));y1=Math.min(H-1,Math.ceil(y1));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const j=y*W+x;if(!DX[j]&&!DY[j])continue;
+    const sx=Math.min(W-1.001,Math.max(0,x-DX[j])),sy=Math.min(H-1.001,Math.max(0,y-DY[j])),X=sx|0,Y=sy|0,fx=sx-X,fy=sy-Y,i=(Y*W+X)*4,i2=i+W*4,o=j*4;
+    let a=1;if(H0){a=H0[Math.round(sy)*W+Math.round(sx)]/255;hm[j]=a*255+(1-a)*H0[j]}
+    cat[j]|=WS.bit;for(let c=0;c<3;c++){const v=(s[i+c]*(1-fx)+s[i+4+c]*fx)*(1-fy)+(s[i2+c]*(1-fx)+s[i2+4+c]*fx)*fy;d[o+c]=s[o+c]*(1-a)+v*a}}
+  geoVer++;if(H0)hmVer++;draw()}
+function pushWarp(cx,cy,mx,my){if(!WS)return;const R=rad(),k=pow(),lim=R*.35,m=Math.hypot(mx,my);if(m>lim){mx*=lim/m;my*=lim/m}
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;
+    const w=(1-dd/(R*R))**2*k,j=y*W+x;WS.dx[j]+=mx*w;WS.dy[j]+=my*w}
+  warpRender(cx-R,cy-R,cx+R,cy+R)}
+function liftUp(cx,cy){if(!WS)return;if(!WS.lc){WS.lc=[cx,cy];WS.lt=0}[cx,cy]=WS.lc;WS.lt++;
+  const R=rad(),Rx=R,Ry=R*1.45,sx=Rx*.42,sy=Ry*.42,A=R*.2*(.4+.6*pow())*(1-Math.exp(-WS.lt/14));
+  for(let y=Math.max(0,cy-Ry|0);y<=Math.min(H-1,cy+Ry);y++)for(let x=Math.max(0,cx-Rx|0);x<=Math.min(W-1,cx+Rx);x++){const dx=x-cx,dy=y-cy,e=dx*dx/(Rx*Rx)+dy*dy/(Ry*Ry);if(e>=1)continue;
+    const fade=Math.min(1,(1-e)*2.5),f=Math.exp(-(dx*dx/(2*sx*sx)+dy*dy/(2*sy*sy)))*fade*fade*(3-2*fade),j=y*W+x;WS.dy[j]=-A*f;WS.dx[j]=0}
+  warpRender(cx-Rx,cy-Ry,cx+Rx,cy+Ry)}
+function bulge(cx,cy,mul=1){if(!WS)return;const R=rad(),k=.12*pow()*mul;
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;
+    const f=k*(1-dd/(R*R))**2,j=y*W+x,px=x-WS.dx[j],py=y-WS.dy[j];WS.dx[j]+=(px-cx)*f;WS.dy[j]+=(py-cy)*f}
+  warpRender(cx-R,cy-R,cx+R,cy+R)}
+function healSpot(cx,cy){const R=rad()*.6,R1=R*1.2,o2=[0,0,0],o3=[0,0,0],o4=[0,0,0];
+  region(cx,cy,R,(x,y,dx,dy,dd,s,o)=>{
+    const hx=Math.sqrt(Math.max(1,R1*R1-dy*dy)),vy=Math.sqrt(Math.max(1,R1*R1-dx*dx));
+    const a=s(cx-hx,y,o),b=s(cx+hx,y,o2),c=s(x,cy-vy,o3),e=s(x,cy+vy,o4),th=(dx+hx)/(2*hx),tv=(dy+vy)/(2*vy);
+    const out=[0,0,0,cl((1-Math.sqrt(dd)/R)*3)];
+    for(let q=0;q<3;q++)out[q]=((a[q]*(1-th)+b[q]*th)+(c[q]*(1-tv)+e[q]*tv))/2;return out})}
+
+function smoothBrush(cx,cy){
+  const R=rad(),k=pow(),br=Math.max(3,Math.round(R/4)),x0=Math.max(0,Math.floor(cx-R-br)),y0=Math.max(0,Math.floor(cy-R-br)),x1=Math.min(W,Math.ceil(cx+R+br)),y1=Math.min(H,Math.ceil(cy+R+br)),w=x1-x0,h=y1-y0;
+  if(w<3||h<3)return;const d=geo.data,crop=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)crop.set(d.subarray(((y+y0)*W+x0)*4,((y+y0)*W+x1)*4),y*w*4);
+  let a=crop.slice(),b=new Uint8ClampedArray(a.length);for(let i=0;i<3;i++){boxPass(a,b,w,h,br,true);boxPass(b,a,w,h,br,false)}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=x+x0-cx,dy=y+y0-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;
+    const f=(1-dd/(R*R))*k*.6,j=(y*w+x)*4,i=((y+y0)*W+x+x0)*4;
+    for(let c=0;c<3;c++){const o=crop[j+c],t=a[j+c]+(o-a[j+c])*.25,lift=t>o?1:.5;d[i+c]=o+(t-o)*f*lift}}
+  geoVer++;draw()}
+let WR=null;
+function wrBegin(){const S=geo.data.slice(),r1=Math.max(3,Math.round(rad()*.6));
+  const blurN=(src,r,it)=>{let a=new Uint8ClampedArray(src),b=new Uint8ClampedArray(a.length);for(let k=0;k<it;k++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}return a};
+  const B1=blurN(S,r1,2),S2=new Uint8ClampedArray(S);
+  for(let i=0;i<S.length;i+=4){const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lb=.299*B1[i]+.587*B1[i+1]+.114*B1[i+2];if(lo<lb){S2[i]=B1[i];S2[i+1]=B1[i+1];S2[i+2]=B1[i+2]}}
+  const B2=blurN(S2,r1,2),Bs=blurN(S,1,1),T=new Uint8ClampedArray(S.length);
+  for(let i=0;i<S.length;i+=4){for(let c=0;c<3;c++)T[i+c]=B2[i+c]+(S[i+c]-Bs[i+c])*.85;T[i+3]=255}
+  WR={src:S,T,acc:new Float32Array(W*H)}}
+function wrStamp(cx,cy){if(!WR)return;const R=rad(),cap=.4+.6*pow(),flow=.3,d=geo.data,S=WR.src,T=WR.T,A=WR.acc;
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const dd=Math.hypot(x-cx,y-cy);if(dd>=R)continue;
+    const u=1-dd/R,f=u*u*(3-2*u),j=y*W+x,a=Math.min(cap,A[j]+flow*f);if(a<=A[j])continue;A[j]=a;const i=j*4;
+    const lo=.299*S[i]+.587*S[i+1]+.114*S[i+2],lt=.299*T[i]+.587*T[i+1]+.114*T[i+2],k=lt>lo?1:.15;
+    cat[j]|=2;for(let c=0;c<3;c++){const o=S[i+c];d[i+c]=o+(T[i+c]-o)*a*k}}}
+function wrLine(x0,y0,x1,y1){const st=Math.max(1,rad()/5),n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/st));for(let k=1;k<=n;k++)wrStamp(x0+(x1-x0)*k/n,y0+(y1-y0)*k/n);geoVer++;draw()}
+let href=[0,0,0],smart=true;
+function maskRef(cx,cy){const d=geo.data;let n=0,a=[0,0,0];for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const X=Math.round(cx+x),Y=Math.round(cy+y);if(X<0||Y<0||X>=W||Y>=H)continue;const i=(Y*W+X)*4;a[0]+=d[i];a[1]+=d[i+1];a[2]+=d[i+2];n++}href=a.map(v=>v/Math.max(1,n))}
+function maskStamp(cx,cy,erase,M=hm,sm=smart){const R=rad(),d=geo.data;
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){
+    const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;let f=Math.min(1,(1-dd/(R*R))*1.8);const j=y*W+x;
+    if(erase){M[j]=M[j]*(1-f);if(M===sj&&f>.4)kp[j]=0;continue}
+    if(sm){const i=j*4,e=(d[i]-href[0])**2+(d[i+1]-href[1])**2+(d[i+2]-href[2])**2;f*=Math.exp(-e/(2*55*55))}
+    const v=f*255;if(v>M[j])M[j]=v;if(M===sj&&f>.25)kp[j]=1}
+  bump(M);if(M===sj)sjVer++;else hmVer++;draw()}
+function maskLine(x0,y0,x1,y1,erase,M,sm){const st=Math.max(1,rad()/4),n=Math.ceil(Math.hypot(x1-x0,y1-y0)/st);for(let k=1;k<=n;k++)maskStamp(x0+(x1-x0)*k/n,y0+(y1-y0)*k/n,erase,M,sm)}
+const MT={mbrow:[()=>MU.brow,0,0],ebrow:[()=>MU.brow,1,0],mblush:[()=>MU.blush,0,0],eblush:[()=>MU.blush,1,0],mlip:[()=>MU.lip,0,0],elip:[()=>MU.lip,1,0],mshadow:[()=>MU.shadow,0,0],eshadow:[()=>MU.shadow,1,0],tmask:[()=>tm,0,0],terase:[()=>tm,1,0],hmask:[()=>hm,0,1],herase:[()=>hm,1,0],rmpaint:[()=>rm,0,0],rmerase:[()=>rm,1,0],subj:[()=>sj,0,0],subjerase:[()=>sj,1,0]};
+let wsC={v:-1};
+function wandSrc(){if(wsC.v===geoVer)return wsC;const r=Math.max(1,Math.round(Math.max(W,H)/700));let a=new Uint8ClampedArray(geo.data),b=new Uint8ClampedArray(a.length);
+  for(let i=0;i<2;i++){boxPass(a,b,W,H,r,true);boxPass(b,a,W,H,r,false)}
+  const L=new Float32Array(W*H),E=new Float32Array(W*H);for(let j=0;j<W*H;j++)L[j]=.299*a[j*4]+.587*a[j*4+1]+.114*a[j*4+2];
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const j=y*W+x,gx=L[j-W+1]+2*L[j+1]+L[j+W+1]-L[j-W-1]-2*L[j-1]-L[j+W-1],gy=L[j+W-1]+2*L[j+W]+L[j+W+1]-L[j-W-1]-2*L[j-W]-L[j-W+1];E[j]=Math.sqrt(gx*gx+gy*gy)}
+  wsC={v:geoVer,d:a,E};return wsC}
+function wand(cx,cy,useKp){const ws=wandSrc(),d=ws.d,E=ws.E,x0=Math.round(cx),y0=Math.round(cy);if(x0<0||y0<0||x0>=W||y0>=H)return null;
+  let sr=0,sg=0,sb=0,n=0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=(Y*W+X)*4;sr+=d[i];sg+=d[i+1];sb+=d[i+2];n++}sr/=n;sg/=n;sb/=n;
+  const out=new Uint8Array(W*H),q=new Int32Array(W*H),tol=P.tol,TG=(tol*1.6)**2,TL=(tol*.5)**2,ET=tol*4;let qh=0,qt=0;const s=y0*W+x0;out[s]=255;q[qt++]=s;
+  while(qh<qt){const p=q[qh++],x=p%W,i=p*4;
+    for(const nb of[x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W]){if(nb<0||nb>=W*H||out[nb]||E[nb]>ET||(useKp&&kp[nb]))continue;const j=nb*4;
+      const dl=(d[j]-d[i])**2+(d[j+1]-d[i+1])**2+(d[j+2]-d[i+2])**2,dg=(d[j]-sr)**2+(d[j+1]-sg)**2+(d[j+2]-sb)**2;if(dl<TL&&dg<TG){out[nb]=255;q[qt++]=nb}}}
+  const sm=blur1(dilate(out,W,H,1).map(v=>v?255:0),W,H,2);return sm}
+const BROWS={natural:{n:'自然眉',pk:.65,hg:.10,dr:.04,th:[1,.85,.3]},straight:{n:'平眉',pk:.7,hg:.025,dr:.02,th:[1,.9,.5]},willow:{n:'柳葉眉',pk:.55,hg:.13,dr:.06,th:[.55,.8,.18]},arch:{n:'挑眉',pk:.68,hg:.19,dr:.1,th:[.9,.8,.25]},thick:{n:'一字粗眉',pk:.6,hg:0,dr:0,th:[1.25,1.2,.85]}};
+function browProf(S,t){const tc=Math.min(1,Math.max(0,t)),u=tc<S.pk?tc/S.pk:(tc-S.pk)/(1-S.pk);
+  const arch=tc<S.pk?S.hg*Math.sin(u*Math.PI/2):S.hg*Math.cos(u*Math.PI/2)-S.dr*u*u;
+  const th=tc<S.pk?S.th[0]+(S.th[1]-S.th[0])*u:S.th[1]+(S.th[2]-S.th[1])*Math.pow(u,1.3);return[arch,th]}
+function browSvg(k){const S=BROWS[k],top=[],bot=[];for(let i=0;i<=24;i++){const t=i/24,[a,th]=browProf(S,t),w=th*11;top.push(`${8+t*84},${32-a*84-w}`);bot.unshift(`${8+t*84},${32-a*84+w}`)}
+  return `<svg viewBox="0 0 100 48" width="64" height="30"><polygon points="${top.concat(bot).join(' ')}" fill="currentColor"/></svg>`}
+let bHead=null;
+function stampBrow(hx,hy,tx,ty,cap,quiet){const S=BROWS[P.browShape],L=Math.hypot(tx-hx,ty-hy);if(L<8)return;if(!cap)cap=[Math.sign(tx-hx)||1,0];const dx=(tx-hx)/L,dy=(ty-hy)/L;let ux=dy,uy=-dx;if(uy>0){ux=-ux;uy=-uy}
+  const T=L*P.browT/100,M=MU.brow,pad=L*.3+T;
+  const x0=Math.max(0,Math.floor(Math.min(hx,tx)-pad)),x1=Math.min(W-1,Math.ceil(Math.max(hx,tx)+pad)),y0=Math.max(0,Math.floor(Math.min(hy,ty)-pad)),y1=Math.min(H-1,Math.ceil(Math.max(hy,ty)+pad));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x-hx,py=y-hy,t=(px*dx+py*dy)/L,v=px*ux+py*uy,hz=(px*cap[0]+py*cap[1])/L;if(hz<-.06||t<-.35||t>1.04)continue;
+    const[a,th]=browProf(S,t),c=a*L,w=th*T/2,e=cl((w-Math.abs(v-c))/1.5+.5);if(!e)continue;
+    const al=e*cl((hz+.04)/.1)*cl((1.03-t)/.06)*(.5+.5*cl(hz/.3))*(.9+.1*(((Math.imul(x*73856093^y*19349663,2654435761)>>>0)%1000)/1000));
+    const j=y*W+x,val=al*255;if(val>M[j])M[j]=val}
+  if(!quiet){bump(M);draw()}}
+function lipWand(cx,cy){const ws=wandSrc(),d=ws.d;let x0=Math.round(cx),y0=Math.round(cy);if(x0<0||y0<0||x0>=W||y0>=H)return null;
+  const CR=j=>128+.5*d[j*4]-.4187*d[j*4+1]-.0813*d[j*4+2],RG=j=>d[j*4]-d[j*4+1],LU=j=>.299*d[j*4]+.587*d[j*4+1]+.114*d[j*4+2];
+  const M=Math.max(W,H),ringR=M*.14,maxR=M*.3;
+  const lipScore=j=>{const l=LU(j);return l<45||l>240?-1e9:CR(j)+RG(j)*.25};
+  {let best=-1e9,bx=x0,by=y0;const sr=Math.round(ringR*.5),st=Math.max(1,Math.round(sr/40));
+    const s0=lipScore(y0*W+x0);
+    for(let y=Math.max(0,y0-sr);y<=Math.min(H-1,y0+sr);y+=st)for(let x=Math.max(0,x0-sr*.6|0);x<=Math.min(W-1,x0+sr*.6);x+=st){const v=lipScore(y*W+x)-Math.hypot(x-x0,y-y0)/sr*6;if(v>best){best=v;bx=x;by=y}}
+    if(best>s0+3){x0=bx;y0=by}}
+  let sc=0,sg=0,n=0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;sc+=CR(Y*W+X);sg+=RG(Y*W+X);n++}sc/=n;sg/=n;
+  const ring=[],rgr=[];for(const rf of[1,1.35])for(let k=0;k<64;k++){const a=k/64*Math.PI*2,X=Math.round(x0+Math.cos(a)*ringR*rf),Y=Math.round(y0+Math.sin(a)*ringR*rf*.8);if(X>=0&&Y>=0&&X<W&&Y<H){const j=Y*W+X,l=LU(j);if(l>60){ring.push(CR(j));rgr.push(RG(j))}}}
+  ring.sort((a,b)=>a-b);rgr.sort((a,b)=>a-b);const q=a=>a.length?a[Math.floor(a.length*.35)]:null;
+  const skin=q(ring)??sc-10,skinRG=q(rgr)??sg-20,gap=sc-skin;
+  const bx0=Math.max(0,Math.floor(x0-maxR)),bx1=Math.min(W-1,Math.ceil(x0+maxR)),by0=Math.max(0,Math.floor(y0-maxR*.7)),by1=Math.min(H-1,Math.ceil(y0+maxR*.7));
+  const maxArea=Math.PI*ringR*1.2*ringR*.55;let res=null;
+  for(const base of[.5,.6,.7,.8]){const fr=Math.max(.25,Math.min(.9,base-(P.tol-30)/150));
+    const thr=gap>4?skin+gap*fr:sc-4,thrRG=skinRG+(sg-skinRG)*fr*.8;
+    const cand=new Uint8Array(W*H);for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){if((x-x0)**2+((y-y0)/.7)**2>maxR*maxR)continue;const j=y*W+x,l=LU(j);if(l>=40&&l<=240&&CR(j)>=thr&&RG(j)>=thrRG)cand[j]=1}
+    cand[y0*W+x0]=1;
+    const br=dilate(cand,W,H,Math.max(3,Math.round(M/220))),lab=new Int32Array(W*H),qq=new Int32Array(W*H),comps=[];let id=0;
+    for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const s0=y*W+x;if(!br[s0]||lab[s0]||!cand[s0])continue;id++;let qh=0,qt=0,cnt=0,mnx=W,mxx=0,mny=H,mxy=0;lab[s0]=id;qq[qt++]=s0;
+      while(qh<qt){const p=qq[qh++],px=p%W,py=(p/W)|0;if(cand[p]){cnt++;if(px<mnx)mnx=px;if(px>mxx)mxx=px;if(py<mny)mny=py;if(py>mxy)mxy=py}
+        for(const nb of[px>bx0?p-1:-1,px<bx1?p+1:-1,py>by0?p-W:-1,py<by1?p+W:-1]){if(nb<0||lab[nb]||!br[nb])continue;lab[nb]=id;qq[qt++]=nb}}
+      comps.push({id,n:cnt,mnx,mxx,mny,mxy})}
+    const seed=comps.find(c=>c.id===lab[y0*W+x0]);if(!seed)continue;const sw=seed.mxx-seed.mnx+1,sh=seed.mxy-seed.mny+1;
+    const keep=new Set([seed.id]);let area=seed.n,ux0=seed.mnx,ux1=seed.mxx,uy0=seed.mny,uy1=seed.mxy;
+    for(const c of comps){if(c===seed||c.n<seed.n*.15)continue;const ov=Math.min(c.mxx,seed.mxx)-Math.max(c.mnx,seed.mnx);const vd=c.mny>seed.mxy?c.mny-seed.mxy:seed.mny>c.mxy?seed.mny-c.mxy:0;
+      if(ov>Math.min(sw,c.mxx-c.mnx+1)*.4&&vd<Math.max(sh,c.mxy-c.mny+1)*1.6){keep.add(c.id);area+=c.n;ux0=Math.min(ux0,c.mnx);ux1=Math.max(ux1,c.mxx);uy0=Math.min(uy0,c.mny);uy1=Math.max(uy1,c.mxy)}}
+    const ok=area<=maxArea&&(uy1-uy0+1)<=(ux1-ux0+1)*.95;
+    const out=new Uint8Array(W*H);for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const j=y*W+x;if(cand[j]&&keep.has(lab[j]))out[j]=255}
+    res={out,gap,both:keep.size>1};if(ok)break}
+  if(!res)return null;
+  let sy0=H,sy1=-1;for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++)if(res.out[y*W+x]){if(y<sy0)sy0=y;if(y>sy1)sy1=y}
+  const hS=Math.max(4,sy1-sy0+1),near=dilate(res.out,W,H,Math.max(2,Math.round(hS*.28))),thrW=gap>4?skin+gap*.22:sc-10,rgW=skinRG+(sg-skinRG)*.2;
+  const out2=new Uint8Array(W*H);for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const j=y*W+x;if(res.out[j]){out2[j]=1;continue}if(!near[j])continue;const l=LU(j);if(l>=40&&l<=245&&CR(j)>=thrW&&RG(j)>=rgW)out2[j]=1}
+  const rc=Math.max(2,Math.round(hS*.07)),dl=dilate(out2,W,H,rc),inv=new Uint8Array(W*H);for(let j=0;j<inv.length;j++)inv[j]=dl[j]?0:1;const cl2=dilate(inv,W,H,rc);
+  const fin=new Uint8Array(W*H);for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const j=y*W+x;if(cl2[j])continue;const l=LU(j);if(l<45||(l>195&&RG(j)<25))continue;fin[j]=255}
+  return{m:blur1(fin,W,H,1),gap:res.gap,both:res.both,seed:[x0,y0]}}
+function toothWand(cx,cy){const d=wandSrc().d,x0=Math.round(cx),y0=Math.round(cy);if(x0<0||y0<0||x0>=W||y0>=H)return null;
+  const F=j=>{const r=d[j*4],g=d[j*4+1],b=d[j*4+2];return[.299*r+.587*g+.114*b,r-g,Math.max(r,g,b)-Math.min(r,g,b)]};
+  let sL=0,sR=0,sS=0,n=0;for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const X=x0+x,Y=y0+y;if(X<0||Y<0||X>=W||Y>=H)continue;const f=F(Y*W+X);sL+=f[0];sR+=f[1];sS+=f[2];n++}sL/=n;sR/=n;sS/=n;
+  const t=P.tol,mL=Math.max(60,sL*(.62-t/400)),mR=sR+12+t*.35,mS=sS+30+t*.8,rx=Math.max(W,H)*.3,ry=rx*.6;
+  const bx0=Math.max(0,Math.floor(x0-rx)),bx1=Math.min(W-1,Math.ceil(x0+rx)),by0=Math.max(0,Math.floor(y0-ry)),by1=Math.min(H-1,Math.ceil(y0+ry));
+  const cand=new Uint8Array(W*H);
+  for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){if(((x-x0)/rx)**2+((y-y0)/ry)**2>1)continue;const j=y*W+x,f=F(j);if(f[0]>=mL&&f[1]<=mR&&f[2]<=mS)cand[j]=1}
+  if(!cand[y0*W+x0])cand[y0*W+x0]=1;
+  const gap=Math.max(4,Math.round(Math.max(W,H)/120)),br=dilate(cand,W,H,gap),seen=new Uint8Array(W*H),q=new Int32Array(W*H);let qh=0,qt=0;const s0=y0*W+x0;seen[s0]=1;q[qt++]=s0;
+  while(qh<qt){const p=q[qh++],x=p%W;for(const nb of[x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W]){if(nb<0||nb>=W*H||seen[nb]||!br[nb])continue;seen[nb]=1;q[qt++]=nb}}
+  const out=new Uint8Array(W*H);let cnt=0;for(let j=0;j<W*H;j++)if(seen[j]&&cand[j]){out[j]=255;cnt++}
+  return{m:blur1(out,W,H,1),cnt,red:sR}}
+function teethBox(){let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(tm[y*W+x]>128){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?null:{x0,y0,x1,y1}}
+function fixGaps(){const bx=teethBox();if(!bx)return 0;const d=geo.data,mg=Math.max(3,Math.round(W*P.gapMax/1000));let n=0;
+  const Lm=j=>.299*d[j*4]+.587*d[j*4+1]+.114*d[j*4+2],ls=[];
+  for(let y=bx.y0;y<=bx.y1;y+=2)for(let x=bx.x0;x<=bx.x1;x+=2){const j=y*W+x;if(tm[j]>200)ls.push(Lm(j))}ls.sort((a,b)=>a-b);const ref=ls.length?ls[ls.length>>1]:200,thr=ref*.78;
+  for(let y=bx.y0;y<=bx.y1;y++){let last=-1;for(let x=bx.x0;x<=bx.x1+1;x++){const j=y*W+x,on=x<=bx.x1&&tm[j]>60&&Lm(j)>=thr;if(!on)continue;
+      if(last>=0&&x-last>1&&x-last-1<=mg){const jl=y*W+last,jr=j,Ll=Lm(jl),Lr=Lm(jr),w=x-last;
+        for(let k=last+1;k<x;k++){const jk=y*W+k;if(Lm(jk)>=thr)continue;const t=(k-last)/w,line=1-.1*Math.exp(-(((t-.5)*w)**2)/1.2);
+          cat[jk]|=8;for(let c=0;c<3;c++)d[jk*4+c]=(d[jl*4+c]*(1-t)+d[jr*4+c]*t)*line;tm[jk]=255;n++}}
+      last=x}}
+  if(n){geoVer++;bump(tm);hmVer++}return n}
+function alignTeeth(){const bx=teethBox();if(!bx)return'none';const snap=geo.data.slice(),tm0=tm.slice(),d=geo.data,Lm=j=>.299*snap[j*4]+.587*snap[j*4+1]+.114*snap[j*4+2];
+  const runs=[];for(let x=bx.x0;x<=bx.x1;x++){const r=[];let st=-1,hole=0;for(let y=bx.y0;y<=bx.y1+1;y++){const on=y<=bx.y1&&tm0[y*W+x]>128;
+      if(on){if(st<0)st=y;hole=0}else if(st>=0){if(++hole>2||y>bx.y1){r.push([st,y-hole]);st=-1;hole=0}}}runs.push(r)}
+  const two=runs.some(r=>r.length>=2);let rows=[],split=null;
+  if(two){const mids=[];runs.forEach(r=>{if(r.length>=2)mids.push((r[0][1]+r[r.length-1][0])/2)});mids.sort((a,b)=>a-b);split=mids[mids.length>>1]}
+  if(two)rows=['up','low'];else{let a=0,b=0,c=0;runs.forEach((r,i)=>{if(!r.length)return;const x=bx.x0+i,[ys,ye]=r[0];if(ye+4<H&&ys-4>=0){a+=Lm((ye+4)*W+x);b+=Lm((ys-4)*W+x);c++}});rows=[c&&a<b?'up':'low']}
+  let moved=0;
+  for(const row of rows){const seg=[];let cur=null;
+    runs.forEach((r,i)=>{let run=null;if(two){const c=r.filter(v=>row==='up'?(v[0]+v[1])/2<split:(v[0]+v[1])/2>=split);run=c.length?(row==='up'?c[0]:c[c.length-1]):null}else run=r.length?r[0]:null;const use=!!run;if(use){if(!cur){cur={cols:[]};seg.push(cur)}cur.cols.push([bx.x0+i,run[0],run[1]])}else cur=null});
+    const teeth=seg.filter(s=>s.cols.length>=3);if(teeth.length<2)continue;
+    teeth.forEach(s=>{const c=s.cols,m=c.slice(Math.floor(c.length*.2),Math.ceil(c.length*.8)).map(v=>row==='up'?v[2]:v[1]).sort((a,b)=>a-b);s.edge=m[m.length>>1];s.cx=(c[0][0]+c[c.length-1][0])/2;s.h=Math.max(...c.map(v=>v[2]-v[1]))});
+    const N=teeth.length,quad=N>=4;let fit;
+    {const X=teeth.map(s=>s.cx),Y=teeth.map(s=>s.edge),Wt=teeth.map(s=>s.cols.length),mx=X.reduce((a,b)=>a+b)/N;
+      if(quad){let S=[0,0,0,0,0],T=[0,0,0];for(let i=0;i<N;i++){const u=X[i]-mx,w=Wt[i];S[0]+=w;S[1]+=w*u;S[2]+=w*u*u;S[3]+=w*u*u*u;S[4]+=w*u*u*u*u;T[0]+=w*Y[i];T[1]+=w*u*Y[i];T[2]+=w*u*u*Y[i]}
+        const A=[[S[0],S[1],S[2]],[S[1],S[2],S[3]],[S[2],S[3],S[4]]],det=M=>M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])-M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])+M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]),D=det(A);
+        const sol=[0,1,2].map(k=>{const B=A.map((rw,i)=>rw.map((v,j)=>j===k?T[i]:v));return det(B)/D});fit=x=>{const u=x-mx;return sol[0]+sol[1]*u+sol[2]*u*u}}
+      else{let sw=0,su=0,sy=0,suu=0,suy=0;for(let i=0;i<N;i++){const u=X[i]-mx,w=Wt[i];sw+=w;su+=w*u;sy+=w*Y[i];suu+=w*u*u;suy+=w*u*Y[i]}const k=(sw*suy-su*sy)/(sw*suu-su*su||1),c0=(sy-k*su)/sw;fit=x=>c0+k*(x-mx)}}
+    const amt=P.alignAmt/100;
+    for(const s of teeth){let dy=(fit(s.cx)-s.edge)*amt;const lim=s.h*.35;dy=Math.max(-lim,Math.min(lim,dy));if(Math.abs(dy)<.5)continue;moved++;
+      for(const[x,ys,ye]of s.cols){const span=Math.abs(dy)*3+4;
+        if(row==='up'){const yt=ye+dy,yEnd=Math.min(H-1,Math.ceil(Math.max(ye,yt)+span));
+          for(let y=ys;y<=yEnd;y++){let sy;if(y<=yt)sy=ys+(y-ys)*(ye-ys)/Math.max(1,yt-ys);else sy=y+(ye-yt)*Math.max(0,1-(y-Math.max(ye,yt))/span);copyPx(snap,tm0,x,y,sy)}}
+        else{const yt=ys+dy,yStart=Math.max(0,Math.floor(Math.min(ys,yt)-span));
+          for(let y=yStart;y<=ye;y++){let sy;if(y>=yt)sy=ye-(ye-y)*(ye-ys)/Math.max(1,ye-yt);else sy=y+(ys-yt)*Math.max(0,1-(Math.min(ys,yt)-y)/span);copyPx(snap,tm0,x,y,sy)}}}}}
+  if(moved){geoVer++;bump(tm);hmVer++}return moved?'ok':'few'}
+function copyPx(snap,m0,x,y,sy){sy=Math.max(0,Math.min(H-1.001,sy));const a=sy|0,f=sy-a,i=(a*W+x)*4,i2=i+W*4,o=(y*W+x)*4,d=geo.data;
+  cat[y*W+x]|=8;for(let c=0;c<3;c++)d[o+c]=snap[i+c]*(1-f)+snap[i2+c]*f;tm[y*W+x]=m0[a*W+x]*(1-f)+m0[Math.min(H-1,a+1)*W+x]*f}
+let look='natural',faceTaps=[],lastFace=null,lipTaps=[],singles=[];
+function lipTemplate(Lc,Rc,T,B){const w=Math.hypot(Rc[0]-Lc[0],Rc[1]-Lc[1]);if(w<6)return false;const ax=(Rc[0]-Lc[0])/w,ay=(Rc[1]-Lc[1])/w,mx=(Lc[0]+Rc[0])/2,my=(Lc[1]+Rc[1])/2;
+  let ux=ay,uy=-ax;if((T[0]-mx)*ux+(T[1]-my)*uy<0){ux=-ux;uy=-uy}
+  const ht=Math.max(2,(T[0]-mx)*ux+(T[1]-my)*uy),hb=Math.max(2,-((B[0]-mx)*ux+(B[1]-my)*uy)),hw=w/2,L=MU.lip,g=geo.data;L.fill(0);
+  const ext=Math.max(ht,hb)+4,xs=[Lc[0],Rc[0],mx+ux*ext,mx-ux*ext],ys=[Lc[1],Rc[1],my+uy*ext,my-uy*ext];
+  const x0=Math.max(0,Math.floor(Math.min(...xs)-4)),x1=Math.min(W-1,Math.ceil(Math.max(...xs)+4)),y0=Math.max(0,Math.floor(Math.min(...ys)-4)),y1=Math.min(H-1,Math.ceil(Math.max(...ys)+4));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x-mx,py=y-my,sN=(px*ax+py*ay)/hw,v=px*ux+py*uy;if(Math.abs(sN)>=1)continue;
+    const q=1-sN*sN,top=ht*Math.pow(q,.7)*(1+.1*Math.exp(-(((Math.abs(sN)-.28)/.16)**2))-.1*Math.exp(-((sN/.1)**2)))/(1-.1+.1*Math.exp(-((.28/.16)**2))),bot=hb*Math.pow(q,.55);
+    const dIn=Math.min(top-v,v+bot,(1-Math.abs(sN))*hw);if(dIn<=-1.5)continue;let a=Math.min(1,(dIn+1.5)/3);
+    const j=y*W+x,r=g[j*4],gg=g[j*4+1],l=.299*r+.587*gg+.114*g[j*4+2];if(l<45||(l>170&&r-gg<32))a*=.05;
+    L[j]=a*255}
+  bump(L);return true}
+function ellStamp(M,cx,cy,ax,ay,ux,uy,rx,ry,pw=1){const R=Math.max(rx,ry);
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const vx=x-cx,vy=y-cy,a=(vx*ax+vy*ay)/rx,b=(vx*ux+vy*uy)/ry,e=a*a+b*b;if(e>=1)continue;
+    const v=Math.pow(1-e,pw)*255,j=y*W+x;if(v>M[j])M[j]=v}}
+function faceAxes(F){const[eL,eR,m]=F,D=Math.hypot(eR[0]-eL[0],eR[1]-eL[1]),ax=(eR[0]-eL[0])/D,ay=(eR[1]-eL[1])/D;let ux=ay,uy=-ax;const mx=(eL[0]+eR[0])/2-m[0],my=(eL[1]+eR[1])/2-m[1];if(ux*mx+uy*my<0){ux=-ux;uy=-uy}return{eL,eR,m,D,ax,ay,ux,uy}}
+function findBrowOff(e,ix,iy,ux,uy,D){const d=wandSrc().d,LU=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return null;const j=(y*W+x)*4;return .299*d[j]+.587*d[j+1]+.114*d[j+2]};
+  const rng=Math.round(D*.16),res=[];
+  for(let o=-rng;o<=rng;o++){let sum=0,n=0,dark=0;for(let k=0;k<=16;k++){const t=.15+k/16*.6,hx=e[0]+ix*.27*D,hy=e[1]+iy*.27*D,tx=e[0]-ix*.42*D,ty=e[1]-iy*.42*D,arch=Math.sin(Math.PI*t)*.05*D,
+      bx=hx+(tx-hx)*t+ux*((.35+(.28-.35)*t)*D+o+arch),by=hy+(ty-hy)*t+uy*((.35+(.28-.35)*t)*D+o+arch),l=LU(bx,by);if(l==null)continue;if(l<50)dark++;sum+=l;n++}
+    res.push([o,n?sum/n:255,dark])}
+  const ok=res.filter(r=>r[2]<4);if(ok.length<5)return 0;const mn=ok.reduce((a,b)=>b[1]<a[1]?b:a),mean=ok.reduce((a,b)=>a+b[1],0)/ok.length;
+  return mean-mn[1]>10?mn[0]/D:0}
+function stampSingle(a){const[hx,hy,tx,ty]=a,L=Math.hypot(tx-hx,ty-hy);if(L<8)return;const left=hx>tx,D=L/.69,lf=((left?P.browLiftL:P.browLiftR)||0)/100*.25*D,ext=((left?P.browInL:P.browInR)||0)/100*.25*D;
+  const dx=(hx-tx)/L,dy=(hy-ty)/L;let ux=dy,uy=-dx;if(uy>0){ux=-ux;uy=-uy}
+  stampBrow(hx+dx*ext+ux*lf,hy+dy*ext+uy*lf,tx+ux*lf,ty+uy*lf,null,true)}
+function redrawBrows(){if(lastFace)return stampFaceBrows(lastFace);MU.brow.fill(0);for(const a of singles)stampSingle(a);bump(MU.brow)}
+function stampFaceBrows(F){const{eL,eR,D,ax,ay,ux,uy}=faceAxes(F);MU.brow.fill(0);for(const a of singles)stampSingle(a);
+  if(!F.off)F.off=[findBrowOff(eL,ax,ay,ux,uy,D),findBrowOff(eR,-ax,-ay,ux,uy,D)];
+  for(const[e,s]of[[eL,1],[eR,-1]]){const ix=ax*s,iy=ay*s,hi=.27+((s>0?P.browInL:P.browInR)||0)/100*.25,of=s>0?F.off[0]:F.off[1],lf=((s>0?P.browLiftL:P.browLiftR)||0)/100*.25;stampBrow(e[0]+ix*hi*D+ux*(.35+lf+of)*D,e[1]+iy*hi*D+uy*(.35+lf+of)*D,e[0]-ix*.42*D+ux*(.28+lf+of)*D,e[1]-iy*.42*D+uy*(.28+lf+of)*D,[-ix,-iy],true)}bump(MU.brow)}
+let cloneSnap=null;
+function cloneStamp(cx,cy){if(!cloneOff)return;const R=rad(),k=pow(),d=geo.data,s=cloneSnap;
+  for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){
+    const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;const sx=Math.round(x+cloneOff[0]),sy=Math.round(y+cloneOff[1]);if(sx<0||sy<0||sx>=W||sy>=H)continue;
+    const f=Math.min(1,(1-dd/(R*R))*1.6)*k,i=(y*W+x)*4,j=(sy*W+sx)*4;cat[y*W+x]|=4;for(let c=0;c<3;c++)d[i+c]+=(s[j+c]-d[i+c])*f}
+  geoVer++;draw()}
+function cloneLine(x0,y0,x1,y1){const st=Math.max(1,rad()/4),n=Math.ceil(Math.hypot(x1-x0,y1-y0)/st);for(let k=1;k<=n;k++)cloneStamp(x0+(x1-x0)*k/n,y0+(y1-y0)*k/n)}
+
+/* ---------- 消除（PatchMatch 補圖） ---------- */
+function dilate(m,w,h,r){const t=new Uint8Array(m.length),o=new Uint8Array(m.length);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!m[y*w+x])continue;for(let k=Math.max(0,x-r);k<=Math.min(w-1,x+r);k++)t[y*w+k]=1}
+  for(let x=0;x<w;x++)for(let y=0;y<h;y++){if(!t[y*w+x])continue;for(let k=Math.max(0,y-r);k<=Math.min(h-1,y+r);k++)o[k*w+x]=1}return o}
+function inpaint(){
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(rm[y*W+x]>40){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return 'empty';
+  const mg=Math.max(40,Math.round(Math.max(x1-x0,y1-y0)*.9)),cx0=Math.max(0,x0-mg),cy0=Math.max(0,y0-mg),cx1=Math.min(W,x1+mg+1),cy1=Math.min(H,y1+mg+1),cw=cx1-cx0,ch=cy1-cy0;
+  const sc=Math.min(1,760/Math.max(cw,ch)),ww=Math.max(8,Math.round(cw*sc)),wh=Math.max(8,Math.round(ch*sc)),d=geo.data;
+  let L0={w:ww,h:wh,img:new Float32Array(ww*wh*3),hole:new Uint8Array(ww*wh)};
+  for(let y=0;y<wh;y++)for(let x=0;x<ww;x++){const fx0=Math.floor(x/sc),fx1=Math.max(fx0+1,Math.floor((x+1)/sc)),fy0=Math.floor(y/sc),fy1=Math.max(fy0+1,Math.floor((y+1)/sc));
+    let n=0,a=0,b=0,c=0,hl=0;for(let yy=fy0;yy<Math.min(ch,fy1);yy++)for(let xx=fx0;xx<Math.min(cw,fx1);xx++){const j=(yy+cy0)*W+xx+cx0;if(rm[j]>40)hl=1;a+=d[j*4];b+=d[j*4+1];c+=d[j*4+2];n++}
+    const k=y*ww+x;n=Math.max(1,n);L0.img[k*3]=a/n;L0.img[k*3+1]=b/n;L0.img[k*3+2]=c/n;L0.hole[k]=hl}
+  L0.hole=dilate(L0.hole,ww,wh,2);
+  const lv=[L0];
+  const holeMin=A=>{let x0=A.w,x1=-1,y0=A.h,y1=-1;for(let i=0;i<A.hole.length;i++)if(A.hole[i]){const x=i%A.w,y=(i/A.w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return Math.min(x1-x0,y1-y0)+1};
+  while(lv.length<5){const A=lv[lv.length-1];if(Math.min(A.w,A.h)<44||holeMin(A)<=14)break;const w2=Math.ceil(A.w/2),h2=Math.ceil(A.h/2),B={w:w2,h:h2,img:new Float32Array(w2*h2*3),hole:new Uint8Array(w2*h2)};
+    for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){let n=0,s0=0,s1=0,s2=0,hl=0;for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const X=2*x+dx,Y=2*y+dy;if(X>=A.w||Y>=A.h)continue;const j=Y*A.w+X;if(A.hole[j]){hl=1;continue}s0+=A.img[j*3];s1+=A.img[j*3+1];s2+=A.img[j*3+2];n++}
+      const k=y*w2+x;B.hole[k]=hl||!n;if(n){B.img[k*3]=s0/n;B.img[k*3+1]=s1/n;B.img[k*3+2]=s2/n}}
+    lv.push(B)}
+  const PR=3;let prev=null;
+  for(let li=lv.length-1;li>=0;li--){const L=lv[li],w=L.w,h=L.h,N=w*h,img=L.img,hole=L.hole;
+    const dil=dilate(hole,w,h,PR),valid=new Uint8Array(N),vl=[];
+    for(let y=PR;y<h-PR;y++)for(let x=PR;x<w-PR;x++){const i=y*w+x;if(!dil[i]){valid[i]=1;vl.push(i)}}
+    if(!vl.length)return 'big';
+    const T=[];for(let i=0;i<N;i++)if(dil[i])T.push(i);
+    if(!prev){const f=Uint8Array.from(hole,v=>v?0:1);let left=hole.reduce((a,v)=>a+v,0),g=0;
+      while(left>0&&g++<4000){const add=[];for(let i=0;i<N;i++){if(f[i])continue;const x=i%w,y=(i/w)|0;let n=0,a=0,b=0,c=0;
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(!f[j])continue;a+=img[j*3];b+=img[j*3+1];c+=img[j*3+2];n++}
+        if(n)add.push([i,a/n,b/n,c/n])}
+        if(!add.length)break;for(const[i,a,b,c]of add){img[i*3]=a;img[i*3+1]=b;img[i*3+2]=c;f[i]=1;left--}}}
+    else for(let i=0;i<N;i++){if(!hole[i])continue;const x=i%w,y=(i/w)|0,fx=Math.min(prev.w-1.001,Math.max(0,(x+.5)/2-.5)),fy=Math.min(prev.h-1.001,Math.max(0,(y+.5)/2-.5)),X=fx|0,Y=fy|0,ax=fx-X,ay=fy-Y;
+      for(let c=0;c<3;c++){const p=prev.img,q=(Y*prev.w+X)*3+c,r1=q+prev.w*3;img[i*3+c]=(p[q]*(1-ax)+p[q+3]*ax)*(1-ay)+(p[r1]*(1-ax)+p[r1+3]*ax)*ay}}
+    const dist=(p,q,best)=>{const px=p%w,py=(p/w)|0,qx=q%w,qy=(q/w)|0;let s=0;
+      for(let dy=-PR;dy<=PR;dy++){const ty=py+dy;if(ty<0||ty>=h)continue;const sy=qy+dy;
+        for(let dx=-PR;dx<=PR;dx++){const tx=px+dx;if(tx<0||tx>=w)continue;const ti=(ty*w+tx)*3,si=(sy*w+qx+dx)*3,e0=img[ti]-img[si],e1=img[ti+1]-img[si+1],e2=img[ti+2]-img[si+2];s+=e0*e0+e1*e1+e2*e2}
+        if(s>best)return s}return s};
+    const nnf=new Int32Array(N).fill(-1),nd=new Float32Array(N),rnd=()=>vl[(Math.random()*vl.length)|0];
+    for(const p of T){let q=-1;if(prev&&prev.nnf){const px=p%w,py=(p/w)|0,pp=Math.min(prev.h-1,py>>1)*prev.w+Math.min(prev.w-1,px>>1),pq=prev.nnf[pp];
+      if(pq>=0){const qx=Math.min(w-1-PR,Math.max(PR,(pq%prev.w)*2+(px&1))),qy=Math.min(h-1-PR,Math.max(PR,((pq/prev.w)|0)*2+(py&1))),c=qy*w+qx;if(valid[c])q=c}}
+      nnf[p]=q<0?rnd():q}
+    const EM=li===lv.length-1?8:li===0?4:5;
+    if(prev)vote(false,true);
+    for(let em=0;em<EM;em++){
+      for(const p of T)nd[p]=dist(p,nnf[p],Infinity);
+      for(let it=0;it<(em===0?4:2);it++){const fw=it%2===0,s=fw?-1:1;
+        for(let t=0;t<T.length;t++){const p=T[fw?t:T.length-1-t],px=p%w,py=(p/w)|0;let best=nd[p],bq=nnf[p];
+          for(const[nx,ny]of[[px+s,py],[px,py+s]]){if(nx<0||ny<0||nx>=w||ny>=h)continue;const nq=nnf[ny*w+nx];if(nq<0)continue;
+            const cx=nq%w-(nx-px),cy=((nq/w)|0)-(ny-py);if(cx<PR||cy<PR||cx>=w-PR||cy>=h-PR)continue;const c=cy*w+cx;if(!valid[c]||c===bq)continue;const dd=dist(p,c,best);if(dd<best){best=dd;bq=c}}
+          const qx0=bq%w,qy0=(bq/w)|0;for(let r=Math.max(w,h);r>=1;r=r>>1){const cx=qx0+Math.round((Math.random()*2-1)*r),cy=qy0+Math.round((Math.random()*2-1)*r);
+            if(cx<PR||cy<PR||cx>=w-PR||cy>=h-PR)continue;const c=cy*w+cx;if(!valid[c]||c===bq)continue;const dd=dist(p,c,best);if(dd<best){best=dd;bq=c}}
+          nnf[p]=bq;nd[p]=best}}
+      vote(li===0&&em===EM-1,false)}
+    L.nnf=nnf;prev=L;
+    function vote(last,uni){
+      const acc=new Float32Array(N*3),ws=new Float32Array(N),bd=last?new Float32Array(N).fill(Infinity):null;
+      const sv=uni?[1]:T.map(p=>nd[p]).sort((a,b)=>a-b),s2=Math.max(1,sv[(sv.length*.75)|0]);
+      for(const p of T){const q=nnf[p],px=p%w,py=(p/w)|0,qx=q%w,qy=(q/w)|0,wt=uni?1:Math.exp(-nd[p]/s2);
+        for(let dy=-PR;dy<=PR;dy++){const ty=py+dy;if(ty<0||ty>=h)continue;for(let dx=-PR;dx<=PR;dx++){const tx=px+dx;if(tx<0||tx>=w)continue;const ti=ty*w+tx;if(!hole[ti])continue;
+          const si=((qy+dy)*w+qx+dx)*3;
+          if(last){const c=nd[p]*(1+(dx*dx+dy*dy)*.08);if(c<bd[ti]){bd[ti]=c;acc[ti*3]=img[si];acc[ti*3+1]=img[si+1];acc[ti*3+2]=img[si+2];ws[ti]=1}continue}
+          acc[ti*3]+=img[si]*wt;acc[ti*3+1]+=img[si+1]*wt;acc[ti*3+2]+=img[si+2]*wt;ws[ti]+=wt}}}
+      for(let i=0;i<N;i++)if(hole[i]&&ws[i]){img[i*3]=acc[i*3]/ws[i];img[i*3+1]=acc[i*3+1]/ws[i];img[i*3+2]=acc[i*3+2]/ws[i]}}
+  }
+  const img=L0.img;
+  for(let Y=cy0;Y<cy1;Y++)for(let X=cx0;X<cx1;X++){const wx=Math.min(ww-1,Math.floor((X-cx0)*sc)),wy=Math.min(wh-1,Math.floor((Y-cy0)*sc));if(!L0.hole[wy*ww+wx])continue;
+    const fx=Math.min(ww-1.001,Math.max(0,(X-cx0+.5)*sc-.5)),fy=Math.min(wh-1.001,Math.max(0,(Y-cy0+.5)*sc-.5)),x=fx|0,y=fy|0,ax=fx-x,ay=fy-y,j=(Y*W+X)*4;
+    cat[Y*W+X]|=4;for(let c=0;c<3;c++){const q=(y*ww+x)*3+c,r1=q+ww*3;d[j+c]=(img[q]*(1-ax)+img[q+3]*ax)*(1-ay)+(img[r1]*(1-ax)+img[r1+3]*ax)*ay}}
+  rm.fill(0);geoVer++;return 'ok'}
+let drag=null,hold=0;
+function pt(e){const r=cv.getBoundingClientRect(),k=W/r.width;return{x:(e.clientX-r.left)*k,y:(e.clientY-r.top)*k,k}}
+function ring(e){const g=$('ring');if(!tool||!e){g.style.display='none';return}const r=cv.getBoundingClientRect(),p=pt(e),R=(tool==='heal'?rad()*.6:rad())/p.k;
+  Object.assign(g.style,{display:'block',left:(e.clientX-r.left)+'px',top:(e.clientY-r.top)+'px',width:2*R+'px',height:2*R+'px'})}
+cv.addEventListener('pointerdown',e=>{if(!tool||!geo)return;e.preventDefault();cv.setPointerCapture(e.pointerId);const p=pt(e);drag={...p,lx:p.x,ly:p.y};
+  if(['slim','eye','hpush','volume','lift'].includes(tool))warpBegin(tool==='hpush'||tool==='volume');
+  if(tool==='lift'){liftUp(p.x,p.y);drag.sx=p.x;drag.sy=p.y;drag.moved=false;hold=setInterval(()=>{if(!drag.moved)liftUp(drag.x,drag.y)},70)}
+  if(tool==='eye'){bulge(p.x,p.y);hold=setInterval(()=>bulge(drag.x,drag.y),90)}
+  if(tool==='volume'){bulge(p.x,p.y,.6);hold=setInterval(()=>bulge(drag.x,drag.y,.6),90)}
+  if(MT[tool]){const[g,er,sm]=MT[tool];if(!er&&sm)maskRef(p.x,p.y);maskStamp(p.x,p.y,!!er,g(),sm&&smart)}
+  if(tool==='lwand'){const r=lipWand(p.x,p.y);if(r){if(r.gap<=4)toast('嘴唇和膚色太接近，請改用「畫口紅」');const L=MU.lip;for(let j=0;j<r.m.length;j++)if(r.m[j]>L[j])L[j]=r.m[j];bump(L);draw()}}
+  if(tool==='lip4'){lipTaps.push([p.x,p.y]);drag=null;const nx=['再點右嘴角','點上唇最上緣（唇峰中間）','最後點下唇最下緣'];
+    if(lipTaps.length<4)return toast(nx[lipTaps.length-1]);const[a,b,c,d2]=lipTaps;lipTaps=[];if(lipTemplate(a,b,c,d2)){draw();push();toast('口紅完成！不準可以按「精準畫口紅」重點')}else toast('兩個嘴角太近了，請再點一次');setTool(null,true);return}
+  if(tool==='brow2'){faceTaps.push([p.x,p.y]);drag=null;if(faceTaps.length===1)return toast('再點另一隻眼睛的黑眼珠中間');
+    let[a,b]=faceTaps;faceTaps=[];if(a[0]>b[0])[a,b]=[b,a];const D=Math.hypot(b[0]-a[0],b[1]-a[1]);if(D<10)return toast('兩眼太近了，請重點');
+    lastFace=[a,b,[(a[0]+b[0])/2,(a[1]+b[1])/2+D]];stampFaceBrows(lastFace);draw();push();renderPane();setTool(null,true);return toast('眉毛畫好了，可以用下面的滑桿調整')}
+  if(tool==='bstamp'){if(!bHead){bHead=[p.x,p.y];drag=null;return toast('再點一下眉尾')}singles.push([bHead[0],bHead[1],p.x,p.y]);redrawBrows();draw();bHead=null;toast('已貼上，另一邊一樣先點眉頭再點眉尾')}
+  if(tool==='twand'){const r=toothWand(p.x,p.y);if(r){if(r.red>45)toast('點的地方比較像嘴唇或皮膚，請點在牙齒中間');const m=r.m;for(let j=0;j<m.length;j++)if(m[j]>tm[j])tm[j]=m[j];bump(tm);hmVer++;if(!P.teethW){P.teethW=60;const e=document.querySelector('[data-k=teethW]');if(e){e.value=60;$('v_teethW').textContent=60}}draw()}}
+  if(tool==='hwand'){const m=wand(p.x,p.y);if(m){for(let j=0;j<m.length;j++)if(m[j]>hm[j])hm[j]=m[j];hmVer++;draw()}}
+  if(tool==='bgwand'){const m=wand(p.x,p.y,true);if(m){if(!sjFull){sj.fill(255);sjFull=true}for(let j=0;j<m.length;j++){if(kp[j])continue;const v=255-m[j];if(v<sj[j])sj[j]=v}sjVer++;draw()}}
+  if(tool==='clonesrc'){cloneSrc=[p.x,p.y];cloneOff=null;drag=null;setTool('clone',true);toast('來源已設定，現在塗在要蓋掉的地方');return}
+  if(tool==='clone'){if(!cloneSrc){drag=null;return toast('先按「點選來源」，再點一下要複製的地方')}cloneSnap=geo.data.slice();if(!cloneOff)cloneOff=[cloneSrc[0]-p.x,cloneSrc[1]-p.y];cloneStamp(p.x,p.y)}
+  if(tool==='heal')healSpot(p.x,p.y);if(tool==='wrinkle'){wrBegin();wrStamp(p.x,p.y);geoVer++;draw()}});
+cv.addEventListener('pointermove',e=>{ring(e);if(!drag)return;const p=pt(e);
+  if(MT[tool]){const[g,er,sm]=MT[tool];maskLine(drag.lx,drag.ly,p.x,p.y,!!er,g(),sm&&smart);drag.lx=p.x;drag.ly=p.y}
+  if(tool==='clone'){cloneLine(drag.lx,drag.ly,p.x,p.y);drag.lx=p.x;drag.ly=p.y}
+  if(tool==='lift'&&!WS.lc&&(drag.moved||Math.hypot(p.x-drag.sx,p.y-drag.sy)>rad()*.12)){drag.moved=true;pushWarp(drag.lx,drag.ly,(p.x-drag.lx)*.5,(p.y-drag.ly)*.5)}
+  if(tool==='lift'&&WS&&WS.lc&&WS.lt<4&&Math.hypot(p.x-drag.sx,p.y-drag.sy)>rad()*.12){WS.lc=null;WS.dx.fill(0);WS.dy.fill(0);geo.data.set(WS.snap);geoVer++;drag.moved=true}
+  if(tool==='lift'){drag.lx=p.x;drag.ly=p.y}
+  if(tool==='slim'||tool==='hpush'){pushWarp(drag.lx,drag.ly,p.x-drag.lx,p.y-drag.ly);drag.lx=p.x;drag.ly=p.y}
+  if(tool==='heal'&&Math.hypot(p.x-drag.lx,p.y-drag.ly)>rad()*.5){healSpot(p.x,p.y);drag.lx=p.x;drag.ly=p.y}
+  if(tool==='wrinkle'){wrLine(drag.lx,drag.ly,p.x,p.y);drag.lx=p.x;drag.ly=p.y}
+  drag.x=p.x;drag.y=p.y});
+const end=()=>{if(!drag)return;clearInterval(hold);WS=null;WR=null;const t=tool;drag=null;push();if(t==='subj'&&P.bgFill==='none'&&!P.bgBlur&&!end.told){end.told=1;toast('藍色的會保留。塗完後到下面「背景改成」選顏色或拉「背景模糊」')}};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('pointerleave',e=>{if(!drag)ring(null)});
+
+/* ---------- 介面 ---------- */
+function slider(k){const[n,a,b,st]=SL[k];return `<label class="sl"><span>${n}</span><input type="range" min="${a}" max="${b}" step="${st||1}" value="${P[k]}" data-k="${k}"><span id="v_${k}">${P[k]}</span></label>`}
+function renderPane(){
+  const TT=mode==='video'?{beauty:'美肌',color:'調色',filter:'濾鏡',cut:'剪輯'}:TABS;if(!TT[tab])tab='beauty';
+  $('tabs').innerHTML=Object.entries(TT).map(([k,n])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${n}</button>`).join('');
+  let h='';
+  if(tab==='beauty')h=`<button class="btn quick" id="auto">✦ 一鍵美顏</button>${['smooth','wrinkle','whiten','rosy'].map(slider).join('')}<p class="hint">只會作用在膚色區域，頭髮、眼睛和背景保持清楚。</p>`;
+  if(tab==='shape')h=`<div class="tools">${tb('slim','瘦臉','在臉頰邊緣往內推')}${tb('eye','大眼','點住眼睛，按越久越大')}${tb('lift','拉提','按住下垂處往上提，或往上拖')}</div><p class="hint" style="margin:0">拉提：筆刷調大（8～12），按住兩側嘴角下方、下巴線或蘋果肌下緣，按越久提越多；也可以往斜上方（耳朵方向）慢慢拖。</p>${slider('size')}${slider('strength')}<p class="hint">小技巧：筆刷調大、力道調小，慢慢推比較自然。</p>`;
+  if(tab==='heal')h=`<div class="tools">${tb('heal','祛痘筆','點一下痘痘或斑點')}${tb('wrinkle','除皺筆','沿著細紋塗抹，可重複加強')}</div>${slider('size')}${slider('strength')}<p class="hint">祛痘：筆刷圈比痘痘稍大一點效果最好。除皺：筆刷調到比細紋寬一點，沿著法令紋、眼下紋、抬頭紋一筆塗過去；一筆最多淡化到「力道」設定的程度，不夠再放開重塗一筆。只會提亮暗的紋路，保留皮膚質感。</p>`;
+  if(tab==='makeup'){const pt=mkPart,key={brow:'browC',blush:'blushC',lip:'lipC',shadow:'shadowC'}[pt],am={brow:'browAmt',blush:'blushAmt',lip:'lipAmt',shadow:'shadowAmt'}[pt];
+    const tip={brow:'用「點兩眼畫眉」點兩眼的黑眼珠中間，就會畫好一對眉毛，再用滑桿調高低和眉頭；也可以用「畫眉毛」自己畫。',blush:'在兩邊顴骨（笑起來最高的地方）輕輕畫一圈，邊緣會自動暈開。',lip:'建議用「精準畫口紅」：依序點 左嘴角 → 右嘴角 → 上唇最上緣 → 下唇最下緣，就會照嘴型畫好；小地方再用「畫口紅」「擦掉」修。',shadow:'在上眼皮、靠近睫毛的地方畫，邊緣會自動暈開；不要畫到眼白。'}[pt];
+    h=`<div class="tools">${Object.entries(MKN).map(([k,n])=>`<button data-mp="${k}" aria-pressed="${pt===k}">${n}</button>`).join('')}</div>
+    <p class="hint" style="margin:0">${tip}</p>
+    ${pt==='brow'?`<div><p class="hint" style="margin-bottom:8px">眉型（用「點兩眼畫眉」畫好後，點其他眉型會直接換）</p><div class="sw">${Object.entries(BROWS).map(([k,v])=>`<button data-bs="${k}" aria-pressed="${P.browShape===k}" style="color:var(--ink)">${browSvg(k)}${v.n}</button>`).join('')}</div></div>${slider('browT')}${slider('browLiftL')}${slider('browLiftR')}${slider('browInL')}${slider('browInR')}<p class="hint" style="margin:0">${lastFace||singles.length?'左右以照片為準。高低：往右拉眉毛往上；眉頭：往右拉眉頭往鼻子方向延伸。':'高低和眉頭要先用「點兩眼畫眉」或「貼單邊眉」畫好眉毛後才能調整。'}</p>`:''}
+    <div class="tools">${pt==='brow'?tb('brow2','點兩眼畫眉','依序點兩眼的黑眼珠中間')+tb('bstamp','貼單邊眉','先點眉頭，再點眉尾'):''}${pt==='lip'?tb('lip4','精準畫口紅','點 4 下：左嘴角→右嘴角→上唇頂→下唇底')+tb('lwand','自動選嘴唇','點一下嘴唇（不一定準）'):''}${tb('m'+pt,'畫'+MKN[pt],'直接畫在臉上')}${tb('e'+pt,'擦掉','擦掉畫錯的地方')}</div>
+    <div><p class="hint" style="margin-bottom:8px">顏色</p><div class="sw">${Object.entries(MKC[pt]).map(([k,[n,c]])=>`<button data-mc="${k}" aria-pressed="${P[key]===k}"><i style="background:rgb(${c})"></i>${n}</button>`).join('')}</div></div>
+    ${slider(am)}${slider('size')}${pt==='lip'?slider('tol'):''}
+    <button class="btn" id="clrMk" style="justify-content:center">清除${MKN[pt]}</button>`}
+  if(tab==='teeth')h=`<p class="hint" style="margin:0">先選出牙齒（青色只是範圍標示），再拉「牙齒美白」。嘴唇和牙齦就算選到也不太會被影響。</p>
+    <div class="tools">${tb('twand','一鍵選牙齒','點一下門牙中間')}${tb('tmask','畫牙齒','手動補選')}${tb('terase','擦掉','擦掉選到的嘴唇')}</div>
+    ${slider('tol')}${slider('teethW')}${slider('teethB')}${slider('size')}
+    <div><p class="hint" style="margin-bottom:8px"><b style="color:var(--ink)">整齊與牙縫</b>：先選好牙齒（上下排都點），再按下面的按鈕，不滿意就按「復原」。</p>
+    <div style="display:flex;gap:8px"><button class="btn main" id="doGap" style="flex:1;justify-content:center">修補牙縫</button><button class="btn main" id="doAlign" style="flex:1;justify-content:center">排列整齊</button></div></div>
+    ${slider('gapMax')}${slider('alignAmt')}
+    <p class="hint">「修補牙縫」會把牙齒之間的黑縫補起來；縫太寬補不到就把「牙縫寬度」調大。「排列整齊」會把牙齒的咬合邊緣排成平順的弧線，歪斜或重疊的牙齒無法扳正。</p>
+    <p class="hint">點在門牙中間最亮的地方。選太少：把「選取範圍」調大再點；選到嘴唇或皮膚：調小，或用「擦掉」擦。上下排牙齒可以各點一次。</p>`;
+  if(tab==='hair')h=`<p class="hint" style="margin:0">先選出頭髮（綠色只是範圍標示），再選顏色或調濃密、光澤。</p><div class="tools">${tb('hwand','一鍵選頭髮','點一下頭髮自動選取')}${tb('hmask','畫範圍','手動補選')}${tb('herase','擦範圍','擦掉選到的臉或背景')}</div>${slider('tol')}
+    <label class="sl" style="grid-template-columns:auto 1fr"><input type="checkbox" id="smart" ${smart?'checked':''} style="width:22px;height:22px;accent-color:var(--acc)"><span>智慧邊緣：只塗和起點顏色相近的地方</span></label>
+    <div><p class="hint" style="margin-bottom:8px">髮色</p><div class="sw">${Object.entries(HAIR).map(([k,[n,c]])=>`<button data-hc="${k}" aria-pressed="${P.hairColor===k}"><i style="background:${c?`rgb(${c})`:'conic-gradient(#3b2420,#8a5a40,#3b2420)'}"></i>${n}</button>`).join('')}</div></div>
+    ${['hairAmt','hairDense','hairShine'].map(slider).join('')}
+    <div><p class="hint" style="margin-bottom:8px">髮型與髮量</p><div class="tools">${tb('volume','蓬鬆筆','按住頭頂或髮尾，讓頭髮膨起來')}${tb('hpush','推髮型','推動髮線、瀏海、髮尾的形狀')}</div></div>
+    ${slider('size')}${slider('strength')}`;
+  if(tab==='erase')h=`<div><p class="hint" style="margin-bottom:8px"><b style="color:var(--ink)">消除路人、雜物</b>：把要消除的東西整個塗成紅色，再按「消除」。</p><div class="tools">${tb('rmpaint','塗抹','蓋住要消除的東西')}${tb('rmerase','擦掉','擦掉塗太多的')}</div></div>
+    <div style="display:flex;gap:8px"><button class="btn main" id="doRm" style="flex:1;justify-content:center">消除</button><button class="btn" id="clrRm">清除塗抹</button></div>
+    <div><p class="hint" style="margin-bottom:8px"><b style="color:var(--ink)">仿製印章</b>：消除不乾淨的地方，用旁邊乾淨的背景手動蓋掉。</p><div class="tools">${tb('clonesrc','點選來源','點一下要複製的乾淨背景')}${tb('clone','仿製筆','塗在要蓋掉的地方')}</div></div>
+    <div><p class="hint" style="margin-bottom:8px"><b style="color:var(--ink)">去背、換背景</b>：<b style="color:#1e6eff">藍色＝保留</b>，<b style="color:#e02020">紅色＝去掉</b>。<br>① 背景單純（白牆、天空）：按「點掉背景」，點一下背景就會變紅，沒變紅的再多點幾下。<br>② 背景和人顏色很像：按「保留筆」，把要留下的人（含頭髮、衣服、手）全部塗成藍色，沒塗到的都會當成背景。<br>選錯了按「復原」或「重選背景」。</p><div class="tools">${tb('bgwand','點掉背景','點一下要去掉的背景')}${tb('subj','保留筆','塗在要留下的人或物')}${tb('subjerase','取消保留','擦掉塗出界的藍色')}</div></div>
+    ${slider('tol')}
+    <div><p class="hint" style="margin-bottom:8px">背景改成</p><div class="sw">${Object.entries({none:['原背景','conic-gradient(#9fb7c9,#f3c9c4,#9fb7c9)'],clear:['透明','repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px'],white:['白色','#fff'],pink:['淺粉','#fadee4'],gray:['淺灰','#cdcdd2'],black:['黑色','#121214']}).map(([k,[n,c]])=>`<button data-bf="${k}" aria-pressed="${P.bgFill===k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div></div>
+    ${slider('bgBlur')}<button class="btn" id="clrBg" style="justify-content:center">重選背景</button>
+    ${slider('size')}${slider('strength')}`;
+  if(tab==='color')h=['bright','contrast','sat','warm','clarity','vignette'].map(slider).join('');
+  if(tab==='cut'){const D=vid.duration||0;h=`<label class="sl"><span>開始</span><input type="range" min="0" max="${D}" step="0.1" value="${trim[0]}" data-cut="0"><span id="c0">${ft(trim[0])}</span></label><label class="sl"><span>結束</span><input type="range" min="0" max="${D}" step="0.1" value="${trim[1]}" data-cut="1"><span id="c1">${ft(trim[1])}</span></label><div><p class="hint" style="margin-bottom:8px">播放速度</p><div class="tools">${[.5,1,1.5,2].map(v=>`<button data-sp="${v}" aria-pressed="${speed===v}">${v}×</button>`).join('')}</div></div><p class="hint" id="clen">匯出長度 ${ft((trim[1]-trim[0])/speed)}，匯出時聲音會跟著播放。</p>`}
+  if(tab==='filter')h=`<div class="presets">${Object.entries(PRESETS).map(([k,[n]])=>`<button data-p="${k}" aria-pressed="${P.preset===k}"><canvas data-th="${k}" width="120" height="120"></canvas><b>${n}</b></button>`).join('')}</div><p class="hint">濾鏡可以和美肌、調色一起疊加。</p>`;
+  const CLN={beauty:'美肌',shape:'塑形',heal:'修瑕',hair:'頭髮',teeth:'牙齒',makeup:'全部妝容',erase:'消除與背景',color:'調色',filter:'濾鏡',cut:'剪輯'};
+  if(CLN[tab])h+=`<button class="btn" id="clrTab" style="justify-content:center;border-style:dashed">清除${CLN[tab]}</button>`;
+  $('pane').innerHTML=h;
+  const TL={shape:['slim','eye','lift'],heal:['heal','wrinkle'],teeth:['twand','tmask','terase'],makeup:['lip4','brow2','bstamp','mbrow','ebrow','mblush','eblush','lwand','mlip','elip','mshadow','eshadow'],hair:['hwand','hmask','herase','volume','hpush'],erase:['rmpaint','rmerase','clonesrc','clone','bgwand','subj','subjerase']};if(!TL[tab]||!TL[tab].includes(tool))setTool(null,true);
+  if(tab==='filter')thumbs();
+}
+function restoreCat(bit){if(!cat||!base)return 0;const d=geo.data,b=base.data;let n=0;for(let j=0;j<cat.length;j++)if(cat[j]&bit){const i=j*4;d[i]=b[i];d[i+1]=b[i+1];d[i+2]=b[i+2];cat[j]&=~bit;n++}if(n)geoVer++;return n}
+const CLN2={beauty:'美肌',shape:'塑形',heal:'修瑕',hair:'頭髮',teeth:'牙齒',makeup:'全部妝容',erase:'消除與背景',color:'調色',filter:'濾鏡',cut:'剪輯'};
+function clearTab(t){setTool(null,true);const z=ks=>ks.forEach(k=>P[k]=P0[k]);
+  if(t==='beauty')z(['smooth','wrinkle','whiten','rosy']);
+  if(t==='color')z(['bright','contrast','sat','warm','clarity','vignette']);
+  if(t==='filter')P.preset='none';
+  if(t==='cut'){trim=[0,vid.duration||0];speed=1;vid.playbackRate=1}
+  if(mode!=='video'){
+  if(t==='shape')restoreCat(1);
+  if(t==='heal')restoreCat(2);
+  if(t==='hair'){z(['hairColor','hairDense','hairShine']);hm.fill(0);hmVer++;restoreCat(16)}
+  if(t==='teeth'){z(['teethW','teethB']);restoreCat(8);tm.fill(0);bump(tm);hmVer++}
+  if(t==='makeup'){for(const k in MU){MU[k].fill(0);bump(MU[k])}lastFace=null;singles=[];faceTaps=[];bHead=null;lipTaps=[]}
+  if(t==='erase'){restoreCat(4);rm.fill(0);sj.fill(0);kp.fill(0);sjFull=false;sjVer++;z(['bgFill','bgBlur']);cloneSrc=null;cloneOff=null}}
+  renderPane();draw();push();toast('已清除'+CLN2[t]+'，不滿意可以按復原')}
+function tb(k,n,d){return `<button data-tool="${k}" aria-pressed="${tool===k}">${n}<small>${d}</small></button>`}
+function setTool(t,quiet){const was=tool;tool=t;if((t==='subj'||t==='bgwand')&&P.size<9){P.size=10;const sz=document.querySelector('[data-k=size]');if(sz){sz.value=10;$('v_size').textContent=10}}draw();cv.style.touchAction=t?'none':'auto';cv.style.cursor=t?'none':'default';if(!t)ring(null);
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));if(t&&!quiet)toast('在照片上直接操作')}
+function thumbs(){const v=mode==='video',sw=v?vid.videoWidth:W,sh=v?vid.videoHeight:H;if(!sw)return;const s=120,sc=Math.max(s/sw,s/sh),c=document.createElement('canvas');c.width=s;c.height=s;const g=c.getContext('2d');
+  g.drawImage(v?vid:cvSrc(),(s-sw*sc)/2,(s-sh*sc)/2,sw*sc,sh*sc);const d=g.getImageData(0,0,s,s);
+  document.querySelectorAll('[data-th]').forEach(t=>{const o=process(d.data,{...P,smooth:0,wrinkle:0,whiten:0,rosy:0,clarity:0,vignette:0,preset:t.dataset.th},s,s,null);t.getContext('2d').putImageData(new ImageData(o,s,s),0,0)})}
+function cvSrc(){const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(geo,0,0);return c}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;renderPane()}});
+$('pane').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;if(k==='browLiftL'||k==='browLiftR'||k==='browInL'||k==='browInR'||(k==='browT'&&(lastFace||singles.length))){P[k]=+e.target.value;$('v_'+k).textContent=P[k];if(lastFace||singles.length){redrawBrows();draw()}else if(!e.target._t){e.target._t=1;toast('先用「點兩眼畫眉」或「貼單邊眉」畫好眉毛，這個滑桿才會作用')}return}if(['hairAmt','hairDense','hairShine','bgBlur','teethW','teethB'].includes(k)&&tool)setTool(null,true);if(k==='bgBlur'&&P.bgBlur===0&&!sj.some(v=>v))toast('先用「保留筆」把人塗成藍色，背景模糊才不會糊到人');P[k]=+e.target.value;$('v_'+k).textContent=P[k];if(!['size','strength','tol'].includes(k))draw()});
+$('pane').addEventListener('change',e=>{if(e.target.id==='smart'){smart=e.target.checked;return}const k=e.target.dataset.k;if(k&&!['size','strength','tol'].includes(k))push()});
+$('pane').addEventListener('click',e=>{
+  const sp=e.target.closest('[data-sp]');if(sp){speed=+sp.dataset.sp;vid.playbackRate=speed;renderPane()}
+  const t=e.target.closest('[data-tool]');if(t)setTool(tool===t.dataset.tool?null:t.dataset.tool);
+  if(e.target.closest('#doGap')){if(!tm.some(v=>v>128))return toast('先用「一鍵選牙齒」選好牙齒');const n=fixGaps();if(n){setTool(null,true);draw();push();toast('已修補牙縫，不滿意可以按復原')}else toast('沒有找到要補的牙縫，可以把「牙縫寬度」調大')}
+  if(e.target.closest('#doAlign')){if(!tm.some(v=>v>128))return toast('先用「一鍵選牙齒」選好牙齒');const r=alignTeeth();if(r==='ok'){setTool(null,true);draw();push();toast('已排列整齊，不滿意可以按復原')}else toast('要至少選到兩顆分開的牙齒才能排列，先不要修補牙縫再試')}
+  if(e.target.closest('#clrRm')){rm.fill(0);draw()}
+  if(e.target.closest('#doRm')){if(!rm.some(v=>v>40))return toast('先用「塗抹」蓋住要消除的東西');const b=e.target.closest('#doRm');b.disabled=true;b.textContent='消除中…';
+    setTimeout(()=>{let r;try{r=inpaint()}catch(err){console.error(err);r='err'}b.disabled=false;b.textContent='消除';
+      if(r==='ok'){draw();push();toast('已消除，不滿意可以按復原')}else toast(r==='big'?'塗抹範圍太大，請分幾次消除':'消除失敗，請再試一次')},40)}
+  const bs=e.target.closest('[data-bs]');if(bs){P.browShape=bs.dataset.bs;document.querySelectorAll('[data-bs]').forEach(x=>x.setAttribute('aria-pressed',x===bs));if(lastFace||singles.length){redrawBrows();draw();push();toast('已換成「'+BROWS[P.browShape].n+'」')}else if(tool==='bstamp'){toast(bHead?'已換眉型，再點眉尾':'已換眉型，先點眉頭再點眉尾')}else{faceTaps=[];setTool('brow2',true);toast('點一隻眼睛的黑眼珠中間')}return}
+  const mp=e.target.closest('[data-mp]');if(mp){mkPart=mp.dataset.mp;P.size={brow:1,blush:9,lip:1.5,shadow:2.5}[mkPart];renderPane();bHead=null;lipTaps=[];faceTaps=[];setTool(mkPart==='lip'?'lip4':mkPart==='brow'?(lastFace?null:'brow2'):'m'+mkPart,true);if(mkPart==='lip')toast('精準畫口紅：先點左嘴角（照片左邊）');if(mkPart==='brow'&&!lastFace)toast('點兩眼畫眉：先點一隻眼睛的黑眼珠中間');return}
+  if(e.target.closest('[data-tool=brow2]')){faceTaps=[];setTimeout(()=>{if(tool==='brow2')toast('先點一隻眼睛的黑眼珠中間')},0)}
+  const tl=e.target.closest('[data-tool=lip4]');if(tl){lipTaps=[];setTimeout(()=>{if(tool==='lip4')toast('先點左嘴角（照片左邊）')},0)}
+  if(e.target.closest('#clrTab')){clearTab(tab);return}
+  if(e.target.closest('#clrMk')){const k=mkPart;if(!MU[k].some(v=>v))return toast('還沒有畫'+MKN[k]);MU[k].fill(0);bump(MU[k]);if(k==='brow'){lastFace=null;faceTaps=[];bHead=null;singles=[]}if(k==='lip')lipTaps=[];renderPane();setTool(k==='lip'?'lip4':k==='brow'?'brow2':'m'+k,true);draw();push();return toast('已清除'+MKN[k]+'，可以重新畫')}
+  const mc=e.target.closest('[data-mc]');if(mc){P[{brow:'browC',blush:'blushC',lip:'lipC',shadow:'shadowC'}[mkPart]]=mc.dataset.mc;document.querySelectorAll('[data-mc]').forEach(x=>x.setAttribute('aria-pressed',x===mc));draw();push()}
+  const bf=e.target.closest('[data-bf]');if(bf){if(bf.dataset.bf!=='none'&&!sjHas())return toast('先用「點掉背景」或「保留筆」選好範圍');P.bgFill=bf.dataset.bf;document.querySelectorAll('[data-bf]').forEach(x=>x.setAttribute('aria-pressed',x===bf));setTool(null,true);draw();push();if(P.bgFill==='clear')toast('儲存時會存成透明背景的 PNG')}
+  if(e.target.closest('#clrBg')){sj.fill(0);kp.fill(0);sjFull=false;sjVer++;P.bgFill='none';renderPane();draw();push()}
+  const hc=e.target.closest('[data-hc]');if(hc){setTool(null,true);P.hairColor=hc.dataset.hc;document.querySelectorAll('[data-hc]').forEach(x=>x.setAttribute('aria-pressed',x===hc));if(P.hairColor!=='none'&&!hm.some(v=>v))toast('先用「畫範圍」塗出頭髮才會上色');draw();push()}
+  const p=e.target.closest('[data-p]');if(p){P.preset=p.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===p));draw();push()}
+  if(e.target.closest('#auto')){Object.assign(P,{smooth:45,wrinkle:40,whiten:35,rosy:25,bright:4,clarity:20});renderPane();draw();push();toast('已套用一鍵美顏，可再微調')}
+});
+
+/* ---------- 比對與儲存 ---------- */
+const cmp=$('cmp');
+const showOrig=e=>{e.preventDefault();if(mode==='video'){vOrig=1;dirty=true;$('orig').textContent='原片';$('orig').style.display='block';return}$('orig').textContent='原圖';if(!base)return;ctx.putImageData(base,0,0);$('orig').style.display='block'};
+const hideOrig=()=>{$('orig').style.display='none';vOrig=0;draw()};
+cmp.addEventListener('pointerdown',showOrig);['pointerup','pointerleave','pointercancel'].forEach(v=>cmp.addEventListener(v,hideOrig));
+cmp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')showOrig(e)});cmp.addEventListener('keyup',hideOrig);
+
+$('save').onclick=()=>{if(mode==='video')return exportVideo();if(!geo)return;
+  const needB=P.smooth||P.whiten||P.rosy||P.clarity||P.wrinkle||P.hairShine||!!(muSoft()||{}).brow,c=document.createElement('canvas');c.width=W;c.height=H;
+  c.getContext('2d').putImageData(new ImageData(process(geo.data,P,W,H,needB?blurred():null,P.wrinkle?blurredBig():null,hm,null,P.bgBlur?bgBlurred():null,(P.bgBlur||P.bgFill!=='none')&&sjHas()?subjSoft():null,tm,muSoft()),W,H),0,0);
+  const png=P.bgFill==='clear'&&sjHas(),n=new Date(),name=`修圖_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.${png?'png':'jpg'}`;
+  c.toBlob(async blob=>{
+    if(dl){try{await dl.save({filename:name,data:blob});toast('已儲存');return}
+      catch(err){if(err&&err.code==='declined')return toast('已取消儲存');if(err&&err.code==='rate_limited')return toast('稍等一下再按一次')}}
+    const r=await localSave(blob,name,png?'image/png':'image/jpeg');if(r)return;
+    $('outimg').src=png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.92);$('sheet').classList.add('on');
+  },png?'image/png':'image/jpeg',.92)};
+async function localSave(blob,name,type){const framed=(()=>{try{return window.top!==window}catch(e){return true}})();if(framed)return false;
+  const f=new File([blob],name,{type});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});toast('選「儲存影像」或「儲存到檔案」就能存進手機');return true}catch(err){if(err&&err.name==='AbortError'){toast('已取消儲存');return true}}}
+  if(/iPhone|iPad/.test(navigator.userAgent)&&type.startsWith('image'))return false;
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('已下載');return true}
+$('closeSheet').onclick=()=>$('sheet').classList.remove('on');
+
+/* ---------- 影片 ---------- */
+let mode='photo',gl=null,G={},VW=0,VH=0,vOrig=0,dirty=false,trim=[0,0],speed=1,exporting=null,actx=null,adest=null,vurl=null;
+const vid=$('vid'),vcv=$('vcv');
+const ft=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+const HP='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+const VS='attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+const BLUR='varying vec2 uv;uniform sampler2D t;uniform vec2 d;void main(){vec4 s=vec4(0.);float ws=0.;for(int i=-6;i<=6;i++){float f=float(i);float w=exp(-f*f/18.);s+=texture2D(t,uv+d*f)*w;ws+=w;}gl_FragColor=s/ws;}';
+const FIN=`varying vec2 uv;uniform sampler2D t,ts,tb;uniform float sm,wr,wh,ro,clr,br,ct,st,wm,fd,teal,bw,vg,orig;
+float c1(float v){return clamp(v,0.,1.);}
+void main(){vec3 c=texture2D(t,uv).rgb*255.;if(orig>.5){gl_FragColor=vec4(c/255.,1.);return;}
+vec3 B=texture2D(ts,uv).rgb*255.,B2=texture2D(tb,uv).rgb*255.;
+float Y=dot(B,vec3(.299,.587,.114)),cb=128.-.1687*B.r-.3313*B.g+.5*B.b,cr=128.+.5*B.r-.4187*B.g-.0813*B.b;
+float m=c1((cr-133.)/8.)*c1((180.-cr)/8.)*c1((cb-78.)/8.)*c1((138.-cb)/8.)*c1((Y-45.)/30.);
+if(wr>0.){float dl=dot(B2-c,vec3(.299,.587,.114));if(dl>0.){c+=(B2-c)*(c1(wr*1.4)*m*c1(dl/6.)*exp(-dl*dl/2600.));}}
+if(sm>0.){vec3 df=abs(c-B);float d=df.r+df.g+df.b;c+=(B-c)*(c1(sm*1.7)*m*exp(-d*d/5000.));}
+if(wh>0.){c+=(255.-c)*(wh*m*.32)*vec3(1.,1.,1.05);}
+if(ro>0.){c+=ro*m*vec3(14.,-3.,2.);}
+if(clr>0.){c+=(c-B)*(clr*(1.-m*.8)*1.2);}
+c*=br;c=(c-128.)*ct+128.;float L=dot(c,vec3(.299,.587,.114));c=L+(c-L)*st;c.r+=wm;c.b-=wm;
+if(fd>0.){c=fd+c*(1.-fd/255.);}
+if(teal>0.){float k=(L/255.-.5)*18.;c+=vec3(k,k*.2,-k);}
+if(bw>0.){c=vec3(dot(c,vec3(.299,.587,.114)));}
+if(vg>0.){vec2 n=uv-.5;c*=1.-vg*dot(n,n)*2.;}
+gl_FragColor=vec4(clamp(c/255.,0.,1.),1.);}`;
+function initGL(){try{gl=vcv.getContext('webgl',{preserveDrawingBuffer:true});if(!gl)return false;
+  const sh=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+  const prog=fs=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,HP+fs));gl.linkProgram(p);return p};
+  G.blur=prog(BLUR);G.fin=prog(FIN);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  G.vt=tex();return true}catch(err){console.error(err);gl=null;return false}}
+function tex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([k,v])=>gl.texParameteri(gl.TEXTURE_2D,k,v));return t}
+function fbo(w,h){const t=tex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f,w,h}}
+function sizeGL(){const k=Math.min(1,1920/Math.max(vid.videoWidth,vid.videoHeight));VW=Math.round(vid.videoWidth*k/2)*2;VH=Math.round(vid.videoHeight*k/2)*2;vcv.width=VW;vcv.height=VH;
+  const hw=Math.max(2,VW>>1),hh=Math.max(2,VH>>1),qw=Math.max(2,VW>>2),qh=Math.max(2,VH>>2);G.a=fbo(hw,hh);G.b=fbo(hw,hh);G.c=fbo(qw,qh);G.d=fbo(qw,qh)}
+function pass(pr,src,dst,dx,dy){gl.useProgram(pr);gl.bindFramebuffer(gl.FRAMEBUFFER,dst?dst.f:null);gl.viewport(0,0,dst?dst.w:VW,dst?dst.h:VH);
+  const loc=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(gl.getUniformLocation(pr,'t'),0);
+  if(dx!==undefined)gl.uniform2f(gl.getUniformLocation(pr,'d'),dx,dy);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+function renderGL(){if(!gl||!vid.videoWidth||vid.readyState<2)return;
+  gl.bindTexture(gl.TEXTURE_2D,G.vt);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,vid);
+  const big=Math.max(VW,VH),sS=big/220/3,sB=big/90/3;
+  pass(G.blur,G.vt,G.a,sS/VW,0);pass(G.blur,G.a.t,G.b,0,sS/VH);pass(G.blur,G.b.t,G.c,sB/VW,0);pass(G.blur,G.c.t,G.d,0,sB/VH);
+  const pr=G.fin,u=(n,v)=>gl.uniform1f(gl.getUniformLocation(pr,n),v),ps=PRESETS[P.preset][1];
+  pass(pr,G.vt,null);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.b.t);gl.uniform1i(gl.getUniformLocation(pr,'ts'),1);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,G.d.t);gl.uniform1i(gl.getUniformLocation(pr,'tb'),2);
+  u('sm',P.smooth/100*BS.sm);u('wr',P.wrinkle/100*BS.wr);u('wh',P.whiten/100*BS.wh);u('ro',P.rosy/100*BS.ro);u('clr',P.clarity/100*BS.clr);
+  u('br',1+(P.bright+(ps.bright||0))/100);u('ct',1+(P.contrast+(ps.contrast||0))/100);u('st',1+(P.sat+(ps.sat||0))/100);u('wm',(P.warm+(ps.warm||0))*.6);
+  u('fd',ps.fade||0);u('teal',ps.teal||0);u('bw',ps.bw||0);u('vg',P.vignette/100*.6);u('orig',vOrig);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.activeTexture(gl.TEXTURE0)}
+function setMode(){const v=mode==='video';mir.classList.toggle('video',v);$('sample').style.display=(!v&&isSample)?'block':'none';
+  $('undo').style.display=$('redo').style.display=v?'none':'';$('save').textContent=v?'儲存影片':'儲存照片';$('cmp').textContent=v?'按住看原片':'按住比對';renderPane()}
+function openVideo(f){
+  if(!gl&&!initGL())return toast('這台裝置不支援影片處理（需要 WebGL）');
+  finishExport(true);if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(f);
+  vid.onloadedmetadata=()=>{mode='video';sizeGL();trim=[0,vid.duration];speed=1;vid.playbackRate=1;P={...P0,size:P.size,strength:P.strength};setMode();$('pickT').textContent='換照片／影片';vid.currentTime=0.05;toast('影片已載入，按 ▶ 預覽')};
+  vid.onerror=()=>toast('這個影片格式讀不了，試試 MP4');
+  vid.src=vurl;vid.load();
+}
+vid.addEventListener('seeked',()=>{dirty=true;if(tab==='filter')thumbs()});
+vid.addEventListener('loadeddata',()=>{dirty=true});
+vid.addEventListener('ended',()=>{if(exporting)finishExport(false)});
+function audio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();const src=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();src.connect(adest);src.connect(actx.destination)}catch(err){actx=null;adest=null}}
+$('play').onclick=async()=>{audio();if(actx)actx.resume();if(vid.paused){if(vid.currentTime>=trim[1]-.05||vid.currentTime<trim[0])vid.currentTime=trim[0];vid.playbackRate=speed;try{await vid.play()}catch(err){toast('無法播放這個影片')}}else vid.pause()};
+vid.addEventListener('play',()=>{$('play').textContent='❚❚';$('play').setAttribute('aria-label','暫停')});
+vid.addEventListener('pause',()=>{$('play').textContent='▶';$('play').setAttribute('aria-label','播放')});
+$('scrub').addEventListener('input',e=>{if(exporting)return;vid.currentTime=(vid.duration||0)*e.target.value/1000});
+$('pane').addEventListener('input',e=>{const c=e.target.dataset.cut;if(c===undefined)return;let v=+e.target.value;
+  if(c==='0')v=Math.min(v,trim[1]-.5);else v=Math.max(v,trim[0]+.5);v=Math.max(0,Math.min(vid.duration,v));trim[+c]=v;e.target.value=v;
+  $('c'+c).textContent=ft(v);$('clen').textContent=`匯出長度 ${ft((trim[1]-trim[0])/speed)}，匯出時聲音會跟著播放。`;vid.pause();vid.currentTime=v});
+function loop(){
+  if(mode==='video'){
+    if(!vid.paused||dirty){renderGL();dirty=false}
+    if(!vid.paused&&vid.currentTime>=trim[1]){if(exporting)finishExport(false);else{vid.pause();vid.currentTime=trim[0]}}
+    const D=vid.duration||0;if(!exporting)$('scrub').value=D?vid.currentTime/D*1000:0;$('vtime').textContent=ft(vid.currentTime)+' / '+ft(D);
+    if(exporting)$('pbar').style.width=Math.min(100,(vid.currentTime-trim[0])/(trim[1]-trim[0])*100)+'%';
+  }
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+async function exportVideo(){
+  if(exporting||!vid.videoWidth)return;
+  const mt=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  if(!mt||!vcv.captureStream)return toast('這個瀏覽器不支援匯出影片，請改用 Chrome 或 Safari');
+  audio();if(actx)await actx.resume();
+  const stream=vcv.captureStream(30);if(adest)adest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  let rec;try{rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:8e6})}catch(err){return toast('無法開始匯出')}
+  const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  exporting={rec,cancel:false};$('pbar').style.width='0';$('prog').classList.add('on');
+  vid.pause();vid.currentTime=trim[0];await new Promise(r=>vid.addEventListener('seeked',r,{once:true}));renderGL();
+  rec.onstop=async()=>{$('prog').classList.remove('on');vid.playbackRate=speed;
+    if(rec._cancel)return toast('已取消匯出');
+    const ext=mt.includes('mp4')?'mp4':'webm',blob=new Blob(chunks,{type:mt.split(';')[0]}),n=new Date();
+    const name=`影片_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.${ext}`;
+    if(dl){try{await dl.save({filename:name,data:blob});toast('已儲存');return}catch(err){if(err&&err.code==='declined')return toast('已取消儲存');if(err&&err.code==='host_unavailable')return toast('這個 App 不能存檔，請改用瀏覽器開啟')}}
+    if(await localSave(blob,name,mt.split(';')[0]))return;
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast('如果沒有開始下載，請改用電腦瀏覽器開啟');
+  };
+  rec.start(500);vid.playbackRate=speed;try{await vid.play()}catch(err){finishExport(true);toast('無法播放影片來匯出')}
+}
+function finishExport(cancel){const ex=exporting;if(!ex)return;exporting=null;vid.pause();ex.rec._cancel=cancel;try{ex.rec.stop()}catch(err){$('prog').classList.remove('on')}}
+$('pcancel').onclick=()=>finishExport(true);
+
+/* ---------- 放棄修改 ---------- */
+$('reset').onclick=()=>$('ask').classList.add('on');
+$('askCancel').onclick=()=>$('ask').classList.remove('on');
+$('askDel').onclick=()=>{$('ask').classList.remove('on');setTool(null,true);
+  if(mode==='video'){finishExport(true);vid.pause();vid.removeAttribute('src');vid.load();if(vurl){URL.revokeObjectURL(vurl);vurl=null}mode='photo';setMode()}
+  isSample=true;tab='beauty';loadSource(samplePortrait());$('sample').style.display='block';$('pickT').textContent='選照片／影片';toast('已刪除匯入的照片，可以重新選一張')};
+$('askPick').addEventListener('click',()=>$('ask').classList.remove('on'));
+$('ask').addEventListener('click',e=>{if(e.target===$('ask'))$('ask').classList.remove('on')});
+$('askReset').onclick=()=>{$('ask').classList.remove('on');setTool(null,true);
+  const keep={size:P.size,strength:P.strength,tol:P.tol};P={...P0,...keep};
+  if(mode==='video'){finishExport(true);vid.pause();trim=[0,vid.duration||0];speed=1;vid.playbackRate=1;vid.currentTime=0.05;tab='beauty';setMode();toast('已回到原始影片');return}
+  if(!base)return;geo=new ImageData(new Uint8ClampedArray(base.data),W,H);geoVer++;hm.fill(0);tm.fill(0);hmVer++;for(const k in MU){MU[k].fill(0);bump(MU[k])}lastFace=null;singles=[];rm.fill(0);sj.fill(0);kp.fill(0);cat.fill(0);sjFull=false;sjVer++;cloneSrc=null;cloneOff=null;
+  hist=[];hi=-1;push();tab='beauty';renderPane();draw();toast('已回到原圖')};
+
+/* ---------- 啟動 ---------- */
+loadSource(samplePortrait());
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+}
+</script>
+<script>
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
