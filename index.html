@@ -26,6 +26,9 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,.btn,canvas,.stage,label{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+input,textarea{-webkit-user-select:auto;user-select:auto}
 button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -156,7 +159,7 @@ let tm=null,cat=null,sjFull=false,kp=null,P={...P0},hm=null,hmVer=0,rm=null,sj=n
 const HAIR={none:['原色',null],choco:['巧克力',[92,52,34]],tea:['奶茶',[176,130,96]],wine:['酒紅',[128,30,48]],blue:['霧藍',[70,92,128]],gold:['亞麻金',[205,170,110]],pink:['蜜桃粉',[214,120,140]],ash:['灰銀',[150,150,156]],black:['黑茶',[38,30,28]]};
 const PRESETS={none:['原圖',{}],clear:['清透',{bright:6,contrast:-4,sat:-6,warm:-6}],jp:['日系',{bright:10,contrast:-14,sat:-18,warm:-4,fade:18}],sun:['暖陽',{warm:18,sat:8,bright:4}],cream:['奶油',{warm:10,contrast:-10,sat:-10,fade:14,bright:6}],bw:['黑白',{bw:1,contrast:10}],film:['電影',{contrast:12,sat:-8,fade:10,teal:1}]};
 const TABS={beauty:'美肌',shape:'塑形',heal:'修瑕',hair:'頭髮',teeth:'牙齒',makeup:'妝容',erase:'消除',color:'調色',filter:'濾鏡'};
-const SL={browInL:['左眉頭',-20,20],browInR:['右眉頭',-20,20],browLiftL:['左眉高低',-30,30],browLiftR:['右眉高低',-30,30],gapMax:['牙縫寬度',2,40],alignAmt:['整齊程度',10,100],browT:['眉毛粗細',8,45],browAmt:['濃淡',0,100],blushAmt:['濃淡',0,100],lipAmt:['濃淡',0,100],shadowAmt:['濃淡',0,100],teethW:['牙齒美白',0,100],teethB:['牙齒亮度',0,100],tol:['選取範圍',10,90],bgBlur:['背景模糊',0,100],hairAmt:['染色濃度',0,100],hairDense:['濃密',0,100],hairShine:['光澤',0,100],smooth:['磨皮',0,100],wrinkle:['除皺',0,100],whiten:['美白',0,100],rosy:['紅潤',0,100],bright:['亮度',-50,50],contrast:['對比',-50,50],sat:['飽和度',-50,50],warm:['色溫',-50,50],clarity:['清晰',0,100],vignette:['暗角',0,100],size:['筆刷大小',.5,15,.5],strength:['力道',5,100]};
+const SL={browInL:['左眉頭',-20,20],browInR:['右眉頭',-20,20],browLiftL:['左眉高低',-30,30],browLiftR:['右眉高低',-30,30],gapMax:['牙縫寬度',2,40],alignAmt:['整齊程度',10,100],browT:['眉毛粗細',8,45],browAmt:['濃淡',0,100],blushAmt:['濃淡',0,100],lipAmt:['濃淡',0,100],shadowAmt:['濃淡',0,100],teethW:['牙齒美白',0,100],teethB:['牙齒亮度',0,100],tol:['選取範圍',10,90],bgBlur:['背景模糊',0,100],hairAmt:['染色濃度',0,100],hairDense:['濃密',0,100],hairShine:['光澤',0,100],smooth:['磨皮',0,100],wrinkle:['除皺',0,100],whiten:['美白',0,100],rosy:['紅潤',0,100],bright:['亮度',-50,50],contrast:['對比',-50,50],sat:['飽和度',-50,50],warm:['色溫',-50,50],clarity:['清晰',0,100],vignette:['暗角',0,100],size:['筆刷大小',.2,15,.1],strength:['力道',5,100]};
 
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
 
@@ -230,7 +233,7 @@ function blurredBig(){
   bigCache={ver:geoVer,data:a};return a;
 }
 const cl=v=>v<0?0:v>1?1:v;
-const BS={sm:.3,wr:.45,wh:.5,ro:.6,clr:.6};
+const BS={sm:.42,wr:.65,wh:.55,ro:.65,clr:.6};
 function process(src,p,w,h,bl,bg,mk,ov,bb,sk,tk,mu){
   const TW=(p.teethW||0)/100,TB=(p.teethB||0)/100,useT=tk&&(TW||TB),pr=PRESETS[p.preset][1],out=new Uint8ClampedArray(src.length),BF=sk&&p.bgFill&&p.bgFill!=='none'?BGF[p.bgFill]:null;
   const HC=HAIR[p.hairColor||'none'][1],ha=(p.hairAmt||0)/100,hd=(p.hairDense||0)/100,hs=(p.hairShine||0)/100,useH=mk&&(HC||hd||hs),wr=p.wrinkle/100*BS.wr,sm=p.smooth/100*BS.sm,wh=p.whiten/100*BS.wh,ro=p.rosy/100*BS.ro,clr=p.clarity/100*BS.clr;
@@ -315,12 +318,12 @@ function warpRender(x0,y0,x1,y1){const s=WS.snap,d=geo.data,H0=WS.h0,DX=WS.dx,DY
     let a=1;if(H0){a=H0[Math.round(sy)*W+Math.round(sx)]/255;hm[j]=a*255+(1-a)*H0[j]}
     cat[j]|=WS.bit;for(let c=0;c<3;c++){const v=(s[i+c]*(1-fx)+s[i+4+c]*fx)*(1-fy)+(s[i2+c]*(1-fx)+s[i2+4+c]*fx)*fy;d[o+c]=s[o+c]*(1-a)+v*a}}
   geoVer++;if(H0)hmVer++;draw()}
-function pushWarp(cx,cy,mx,my){if(!WS)return;const R=rad(),k=pow(),lim=R*.35,m=Math.hypot(mx,my);if(m>lim){mx*=lim/m;my*=lim/m}
+function pushWarp(cx,cy,mx,my){if(!WS)return;const R=rad(),k=pow()*.5,lim=R*.3,m=Math.hypot(mx,my),cap=R*.45;if(m>lim){mx*=lim/m;my*=lim/m}
   for(let y=Math.max(0,cy-R|0);y<=Math.min(H-1,cy+R);y++)for(let x=Math.max(0,cx-R|0);x<=Math.min(W-1,cx+R);x++){const dx=x-cx,dy=y-cy,dd=dx*dx+dy*dy;if(dd>=R*R)continue;
-    const w=(1-dd/(R*R))**2*k,j=y*W+x;WS.dx[j]+=mx*w;WS.dy[j]+=my*w}
+    const w=(1-dd/(R*R))**2*k,j=y*W+x;WS.dx[j]=Math.max(-cap,Math.min(cap,WS.dx[j]+mx*w));WS.dy[j]=Math.max(-cap,Math.min(cap,WS.dy[j]+my*w))}
   warpRender(cx-R,cy-R,cx+R,cy+R)}
 function liftUp(cx,cy){if(!WS)return;if(!WS.lc){WS.lc=[cx,cy];WS.lt=0}[cx,cy]=WS.lc;WS.lt++;
-  const R=rad(),Rx=R,Ry=R*1.45,sx=Rx*.42,sy=Ry*.42,A=R*.2*(.4+.6*pow())*(1-Math.exp(-WS.lt/14));
+  const R=rad(),Rx=R,Ry=R*1.45,sx=Rx*.42,sy=Ry*.42,A=R*.12*(.4+.6*pow())*(1-Math.exp(-WS.lt/22));
   for(let y=Math.max(0,cy-Ry|0);y<=Math.min(H-1,cy+Ry);y++)for(let x=Math.max(0,cx-Rx|0);x<=Math.min(W-1,cx+Rx);x++){const dx=x-cx,dy=y-cy,e=dx*dx/(Rx*Rx)+dy*dy/(Ry*Ry);if(e>=1)continue;
     const fade=Math.min(1,(1-e)*2.5),f=Math.exp(-(dx*dx/(2*sx*sx)+dy*dy/(2*sy*sy)))*fade*fade*(3-2*fade),j=y*W+x;WS.dy[j]=-A*f;WS.dx[j]=0}
   warpRender(cx-Rx,cy-Ry,cx+Rx,cy+Ry)}
@@ -755,7 +758,9 @@ $('pane').addEventListener('click',e=>{
 const cmp=$('cmp');
 const showOrig=e=>{e.preventDefault();if(mode==='video'){vOrig=1;dirty=true;$('orig').textContent='原片';$('orig').style.display='block';return}$('orig').textContent='原圖';if(!base)return;ctx.putImageData(base,0,0);$('orig').style.display='block'};
 const hideOrig=()=>{$('orig').style.display='none';vOrig=0;draw()};
-cmp.addEventListener('pointerdown',showOrig);['pointerup','pointerleave','pointercancel'].forEach(v=>cmp.addEventListener(v,hideOrig));
+cmp.addEventListener('pointerdown',e=>{try{cmp.setPointerCapture(e.pointerId)}catch(err){}showOrig(e)});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('button,.btn,canvas,.stage'))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault()});['pointerup','pointerleave','pointercancel'].forEach(v=>cmp.addEventListener(v,hideOrig));
 cmp.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')showOrig(e)});cmp.addEventListener('keyup',hideOrig);
 
 $('save').onclick=()=>{if(mode==='video')return exportVideo();if(!geo)return;
