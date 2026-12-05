@@ -1,6 +1,6 @@
 // 柔光人像修圖 Service Worker：離線可用
 // 更新網站內容時，把版本號加 1（例如 v2），手機才會抓到新版。
-const CACHE = 'soft-portrait-v25';
+const CACHE = 'soft-portrait-v26';
 const CORE = [
   './',
   './index.html',
