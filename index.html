@@ -202,7 +202,8 @@ mir.addEventListener('drop',e=>{e.preventDefault();mir.classList.remove('drop');
 
 /* ---------- 歷史 ---------- */
 function snapMU(){const last=hist[hi],o={};for(const k in MU){const v=VER.get(MU[k]);o[k]=last&&last.mu&&last.mu[k].v===v&&last.mu[k].src===MU[k]?last.mu[k]:{a:MU[k].slice(),v,src:MU[k]}}return o}
-function push(){if(mode==='video')return;hist=hist.slice(0,hi+1);hist.push({g:new ImageData(new Uint8ClampedArray(geo.data),W,H),m:hm.slice(),t:tm.slice(),s:sj.slice(),k:kp.slice(),f:sjFull,ct:cat.slice(),mu:snapMU(),lf:lastFace?Object.assign(lastFace.map(a=>a.slice()),{off:lastFace.off}):null,sb:singles.map(a=>a.slice()),p:{...P}});if(hist.length>15)hist.shift();hi=hist.length-1;btns()}
+function push(){if(mode==='video')return;hist=hist.slice(0,hi+1);const L=hist[hist.length-1],re=(key,ver,src,mk)=>L&&L[key+'V']===ver&&L[key+'S']===src?L[key]:mk();const tv=VER.get(tm)||0;
+  hist.push({g:re('g',geoVer,geo,()=>new ImageData(new Uint8ClampedArray(geo.data),W,H)),gV:geoVer,gS:geo,m:re('m',hmVer,hm,()=>hm.slice()),mV:hmVer,mS:hm,t:re('t',tv,tm,()=>tm.slice()),tV:tv,tS:tm,s:re('s',sjVer,sj,()=>sj.slice()),sV:sjVer,sS:sj,k:re('k',sjVer,kp,()=>kp.slice()),kV:sjVer,kS:kp,f:sjFull,ct:re('ct',geoVer,cat,()=>cat.slice()),ctV:geoVer,ctS:cat,mu:snapMU(),lf:lastFace?Object.assign(lastFace.map(a=>a.slice()),{off:lastFace.off}):null,sb:singles.map(a=>a.slice()),p:{...P}});if(hist.length>(matchMedia('(pointer:coarse)').matches?10:15))hist.shift();hi=hist.length-1;btns()}
 function restore(i){hi=i;const h=hist[i];geo=new ImageData(new Uint8ClampedArray(h.g.data),W,H);geoVer++;hm=h.m.slice();tm=h.t.slice();hmVer++;sj=h.s.slice();kp=h.k.slice();sjFull=h.f;sjVer++;rm.fill(0);if(h.ct)cat=h.ct.slice();if(h.mu)for(const k in MU){MU[k]=h.mu[k].a.slice();bump(MU[k])}lastFace=h.lf?Object.assign(h.lf.map(a=>a.slice()),{off:h.lf.off}):null;singles=(h.sb||[]).map(a=>a.slice());P={...h.p,size:P.size,strength:P.strength};draw();renderPane();btns()}
 function btns(){$('undo').disabled=hi<=0;$('redo').disabled=hi>=hist.length-1}
 $('undo').onclick=()=>hi>0&&restore(hi-1);
@@ -645,7 +646,7 @@ function toolMove(e){if(!drag)return;const p=pt(e);
   drag.x=p.x;drag.y=p.y}
 const end=()=>{if(!drag)return;clearInterval(hold);WS=null;WR=null;const t=tool;drag=null;push();if(t==='subj'&&P.bgFill==='none'&&!P.bgBlur&&!end.told){end.told=1;toast('藍色的會保留。塗完後到下面「背景改成」選顏色或拉「背景模糊」')}};
 /* ---------- 縮放與觸控 ---------- */
-const stg=$('stage'),ptrs=new Map();let Z={z:1,tx:0,ty:0},gest=null,pending=null,pendT=0,pan=null;
+const TAP=new Set(['lip4','brow2','bstamp','skinpick','lwand','twand','hwand','bgwand','clonesrc']),stg=$('stage'),ptrs=new Map();let Z={z:1,tx:0,ty:0},gest=null,pending=null,pendT=0,pan=null;
 function applyZ(){const cw=cv.offsetWidth,ch=cv.offsetHeight;Z.z=Math.max(1,Math.min(8,Z.z));Z.tx=Math.min(0,Math.max(cw*(1-Z.z),Z.tx));Z.ty=Math.min(0,Math.max(ch*(1-Z.z),Z.ty));
   cv.style.transform=Z.z===1?'':`translate(${Z.tx}px,${Z.ty}px) scale(${Z.z})`;$('zv').textContent=Math.round(Z.z*100)+'%'}
 function zoomAt(nz,cx,cy){const r=stg.getBoundingClientRect(),px=cx-r.left-cv.offsetLeft,py=cy-r.top-cv.offsetTop;nz=Math.max(1,Math.min(8,nz));Z.tx=px-(px-Z.tx)*(nz/Z.z);Z.ty=py-(py-Z.ty)*(nz/Z.z);Z.z=nz;applyZ()}
@@ -653,14 +654,14 @@ function resetZ(){Z={z:1,tx:0,ty:0};applyZ()}
 function startTool(e){if(pending){clearTimeout(pendT);pending=null}toolDown(e)}
 cv.addEventListener('pointerdown',e=>{if(mode==='video'||!geo)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(err){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size>=2){if(pending){clearTimeout(pendT);pending=null}if(drag)end();pan=null;ring(null);const[a,b]=[...ptrs.values()];gest={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:Z.z,tx:Z.tx,ty:Z.ty};return}
-  if(tool){if(e.pointerType==='touch'){pending={e,x:e.clientX,y:e.clientY};pendT=setTimeout(()=>{if(pending&&ptrs.size===1)startTool(pending.e)},90)}else toolDown(e)}
+  if(tool){if(e.pointerType==='touch'){pending={e,x:e.clientX,y:e.clientY};if(!TAP.has(tool))pendT=setTimeout(()=>{if(pending&&ptrs.size===1)startTool(pending.e)},90)}else toolDown(e)}
   else pan={x:e.clientX,y:e.clientY}});
 cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(gest&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,r=stg.getBoundingClientRect();
     const nz=Math.max(1,Math.min(8,gest.z*d/Math.max(10,gest.d))),px=gest.mx-r.left-cv.offsetLeft,py=gest.my-r.top-cv.offsetTop;
     Z.z=nz;Z.tx=px-(px-gest.tx)*(nz/gest.z)+(mx-gest.mx);Z.ty=py-(py-gest.ty)*(nz/gest.z)+(my-gest.my);applyZ();return}
   if(gest)return;
-  if(pending){if(Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>8)startTool(pending.e);else return}
+  if(pending){if(Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>8){if(TAP.has(tool)){clearTimeout(pendT);pan={x:pending.x,y:pending.y};pending=null}else startTool(pending.e)}else return}
   if(tool&&e.pointerType==='mouse')ring(e);else if(tool&&drag)ring(e);
   if(drag){toolMove(e);return}
   if(pan&&ptrs.size===1){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;pan={x:e.clientX,y:e.clientY};if(Z.z>1){Z.tx+=dx;Z.ty+=dy;applyZ()}else window.scrollBy(0,-dy)}});
